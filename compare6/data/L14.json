@@ -1,0 +1,11 @@
+{
+  "model": "L14",
+  "weight_bytes": 431989163,
+  "peak_MiB": 592.8046875,
+  "resident_MiB": 582.65625,
+  "init_ms": 1508.399841,
+  "first_ms": 1052.223464,
+  "core": [
+    0
+  ]
+}

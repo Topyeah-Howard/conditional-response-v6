@@ -1,0 +1,41 @@
+<!DOCTYPE html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>V6 foreground segmentation</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f4f3;color:#163443;font:15px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums}main{max-width:1100px;margin:auto;padding:25px 22px 60px}
+h1,h2,p{margin:0}h1{font-size:clamp(25px,4vw,38px);letter-spacing:-.03em}h2{font-size:19px}.tag{color:#127768;font-weight:650;letter-spacing:2px}p,small{color:#506b76}section{margin:17px 0;border-radius:13px;padding:20px 24px;background:white;border:1px solid #dce5e5}button,select{background:white;padding:6px 10px;color:inherit;font:inherit;font-size:14px;border-radius:6px;border:1px solid #bdcccf;cursor:pointer}button.on{color:white;background:#143f4c}
+.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}.tabs{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0}
+.wrap{overflow-x:auto}table{width:100%;text-align:right;border-collapse:collapse;white-space:nowrap}td,th{padding:8px 10px;border-bottom:1px solid #e0e9e6}th{color:#496372;background:#f2f6f6;font-size:13px}td:first-child,th:first-child{text-align:left}td:first-child{font-weight:600}.track{display:inline-block;width:110px;height:8px;background:#e1ebec;border-radius:3px;text-align:left;margin-right:14px}i{background:#18776c;display:block;height:100%}.spot{background:#f1faf6}.aside{background:#ffefd9;color:#744520;padding:8px 12px;margin-top:14px;border-radius:7px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;text-align:center;margin:14px 0;font-size:14px}.grid canvas{display:block;width:100%;height:160px;object-fit:contain;background:#eef3f5;margin:6px 0;border-radius:7px}.key{font-size:14px;margin:9px 0}.key b{margin-right:16px}.foot{font-size:13px;color:#4c6974}a{color:#096b68}
+@media(max-width:680px){main{padding:15px 9px}section{padding:12px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.track{width:60px}.tabs{gap:3px}button{padding:6px}.grid canvas{height:130px}}
+</style>
+<main><div class=tag>V6 / FOREGROUND SEGMENTATION</div>
+<h1>Does training on more categories improve segmentation?</h1>
+<p>Compare results on 540 Open Images photos. All five V6 training sets use the same network and the same total number of sampled points.</p>
+<section><h2>Mask quality and inference time</h2>
+<div class=tabs><button onclick="tab(0)">Vehicles (300)</button><button onclick="tab(1)">Other training categories (160)</button><button onclick="tab(2)">Held-out categories (80)</button></div>
+<div class=wrap><table><thead><tr><th>Training images</th><th>Mean IoU</th><th>Boundary F1</th><th>IoU ≥ 50%</th><th>Mask time (ms)</th><th>Correct labels</th></tr></thead><tbody id=body></tbody></table></div>
+<div id=note class=aside></div>
+<small>V6 mask scores average three training seeds. Timing and classification use seed 0 on vehicles only. The position baseline predicts a fixed mask. U²-NetP used a different training setup.</small></section>
+<section><div class=row><h2>Where do the masks differ?</h2><select id=select aria-label="Sample percentile" onchange="show()"></select></div>
+<div class=key><b style="color:#10796c">■ Correct foreground</b><b style="color:#cc6b21">■ Extra background</b><b style="color:#9a4790">■ Missed foreground</b></div>
+<div class=grid id=views></div><div id=case></div>
+<small>Each group shows nine examples ranked by the mixed model's IoU (800 images, seed 0). Scores use the full evaluation resolution. These previews are smaller. Open the image ID to view the original photo.</small></section>
+<p class=foot>Error maps adapted from Google Open Images V5 annotations (CC BY 4.0). Each example has one large target. Held-out categories refer to V6 training labels. The pretrained model may have seen these categories.</p></main>
+<script>
+const d=DATA_HERE,$=x=>document.getElementById(x),pct=x=>(100*x).toFixed(2)+'%',names={position:'Position baseline',vehicle100:'100 vehicles',vehicle200:'200 vehicles',vehicle400:'400 vehicles',mixed400:'200 vehicles + 200 other',mixed800:'400 vehicles + 400 other',U2NetP:'U²-NetP (pretrained)'}
+let samples=[]
+function tab(i){
+ document.querySelectorAll('button').forEach((x,n)=>x.className=n===i?'on':'')
+ const g=['vehicle','diverse','unseen'][i];let rows=d.summary.filter(x=>x.group===g)
+ $('body').innerHTML=Object.keys(names).map(k=>{let v=rows.find(x=>x.model===k);return '<tr class="'+(k==='mixed800'||k==='vehicle400'?'spot':'')+'"><td>'+names[k]+'</td><td><span class="track"><i style="width:'+pct(v.mean_iou)+'"></i></span>'+pct(v.mean_iou)+'</td><td>'+pct(v.boundary_f)+'</td><td>'+pct(v.iou50)+'</td><td>'+(v.mean_ms?v.mean_ms.toFixed(2):'—')+'</td><td>'+(v.hits?v.hits+'/300':'—')+'</td></tr>'}).join('')
+ const a=d.differences.find(v=>v.group===g&&v.later==='mixed800'&&v.earlier==='vehicle400')
+ $('note').textContent='Adding 400 nonvehicle photos to 400 vehicle photos changed mean IoU by '+(a.mean*100).toFixed(2)+' percentage points. The paired 95% bootstrap interval spans '+(a.low*100).toFixed(2)+' to '+(a.high*100).toFixed(2)+' points.'
+ samples=d.samples.filter(x=>x.part===g);$('select').innerHTML=samples.map((v,j)=>'<option value="'+j+'">Percentile '+v.quantile+'</option>').join('');$('select').value=4;show()
+}
+function show(){
+ let s=samples[+$('select').value],bytes=atob(s.data),titles=['Ground truth','400 vehicles','800 mixed','U²-NetP']
+ $('views').innerHTML=titles.map((t,j)=>'<div>'+t+'<canvas id="p'+j+'"></canvas><b>'+(j?pct(s.iou[j-1]):'Target mask')+'</b></div>').join('')
+ for(let j=0;j<4;j++){let c=$('p'+j);c.width=200;c.height=bytes.length/200;let ctx=c.getContext('2d'),a=ctx.createImageData(c.width,c.height)
+ for(let i=0;i<bytes.length;i++){let b=bytes.charCodeAt(i),gt=b&1,mask=(b>>j)&1;a.data.set(mask?(gt?[16,121,108,255]:[210,112,32,255]):(gt?[160,77,152,255]:[238,243,245,255]),i*4)}
+ ctx.putImageData(a,0,0)}
+ $('case').innerHTML=s.label+' <a target="_blank" rel="noreferrer" href="https://s3.amazonaws.com/open-images-dataset/test/'+s.id+'.jpg">'+s.id+'</a>'
+}tab(0)</script></html>

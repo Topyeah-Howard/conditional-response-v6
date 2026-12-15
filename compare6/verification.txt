@@ -1,0 +1,11 @@
+siglip2.sha256 6 verified
+assets.sha256 18 verified
+pixels.sha256 500 verified
+vehicle400 changes from released predictions 0
+mixed800 changes from released predictions 0
+B32 changes from released predictions 0
+SigLIP changes from released predictions 0
+L14 changes from released predictions 0
+SigLIP2 new experiment
+vehicle400_matched new experiment
+mixed800_matched new experiment

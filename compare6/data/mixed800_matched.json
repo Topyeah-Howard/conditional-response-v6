@@ -1,0 +1,11 @@
+{
+  "model": "mixed800_matched",
+  "weight_bytes": 147777,
+  "peak_MiB": 180.171875,
+  "resident_MiB": 177.0,
+  "init_ms": 161.69911399999998,
+  "first_ms": 393.656192,
+  "core": [
+    1
+  ]
+}

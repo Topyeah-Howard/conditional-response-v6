@@ -1,0 +1,122 @@
+[
+  {
+    "group": "vehicle100",
+    "seed": 0,
+    "images": 100,
+    "threshold": 0.325,
+    "cal_iou": 0.517584070513609,
+    "seconds": 1.9797796689999814
+  },
+  {
+    "group": "vehicle200",
+    "seed": 0,
+    "images": 200,
+    "threshold": 0.35,
+    "cal_iou": 0.521578297311475,
+    "seconds": 1.9275012060024892
+  },
+  {
+    "group": "vehicle400",
+    "seed": 0,
+    "images": 400,
+    "threshold": 0.325,
+    "cal_iou": 0.523672492252814,
+    "seconds": 1.9456074189984065
+  },
+  {
+    "group": "mixed400",
+    "seed": 0,
+    "images": 400,
+    "threshold": 0.3,
+    "cal_iou": 0.5309089002737812,
+    "seconds": 1.9251631150000321
+  },
+  {
+    "group": "mixed800",
+    "seed": 0,
+    "images": 800,
+    "threshold": 0.375,
+    "cal_iou": 0.5616152816803144,
+    "seconds": 1.935926054000447
+  },
+  {
+    "group": "vehicle100",
+    "seed": 1,
+    "images": 100,
+    "threshold": 0.3,
+    "cal_iou": 0.5245582124908624,
+    "seconds": 2.165897553000832
+  },
+  {
+    "group": "vehicle200",
+    "seed": 1,
+    "images": 200,
+    "threshold": 0.325,
+    "cal_iou": 0.5109164042031478,
+    "seconds": 1.9666883220015734
+  },
+  {
+    "group": "vehicle400",
+    "seed": 1,
+    "images": 400,
+    "threshold": 0.425,
+    "cal_iou": 0.5393608344709094,
+    "seconds": 1.987830859998212
+  },
+  {
+    "group": "mixed400",
+    "seed": 1,
+    "images": 400,
+    "threshold": 0.275,
+    "cal_iou": 0.540804775842795,
+    "seconds": 1.948915532000683
+  },
+  {
+    "group": "mixed800",
+    "seed": 1,
+    "images": 800,
+    "threshold": 0.3,
+    "cal_iou": 0.5667476095171045,
+    "seconds": 2.2427033519998076
+  },
+  {
+    "group": "vehicle100",
+    "seed": 2,
+    "images": 100,
+    "threshold": 0.25,
+    "cal_iou": 0.507328068291397,
+    "seconds": 1.9546746469968639
+  },
+  {
+    "group": "vehicle200",
+    "seed": 2,
+    "images": 200,
+    "threshold": 0.325,
+    "cal_iou": 0.5171478283928849,
+    "seconds": 1.9434447509993333
+  },
+  {
+    "group": "vehicle400",
+    "seed": 2,
+    "images": 400,
+    "threshold": 0.325,
+    "cal_iou": 0.5142086939484046,
+    "seconds": 1.920736569998553
+  },
+  {
+    "group": "mixed400",
+    "seed": 2,
+    "images": 400,
+    "threshold": 0.275,
+    "cal_iou": 0.5320760287504842,
+    "seconds": 1.9162102039990714
+  },
+  {
+    "group": "mixed800",
+    "seed": 2,
+    "images": 800,
+    "threshold": 0.25,
+    "cal_iou": 0.5658594139842015,
+    "seconds": 1.8889121060019534
+  }
+]

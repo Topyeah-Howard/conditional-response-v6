@@ -1,0 +1,11 @@
+{
+  "model": "vehicle400_matched",
+  "weight_bytes": 152007,
+  "peak_MiB": 180.3125,
+  "resident_MiB": 176.98046875,
+  "init_ms": 181.395499,
+  "first_ms": 368.740231,
+  "core": [
+    1
+  ]
+}

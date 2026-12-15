@@ -1,0 +1,11 @@
+{
+  "model": "SigLIP2",
+  "weight_bytes": 377991608,
+  "peak_MiB": 745.65234375,
+  "resident_MiB": 329.10546875,
+  "init_ms": 2474.837471,
+  "first_ms": 263.036118,
+  "core": [
+    1
+  ]
+}
