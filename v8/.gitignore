@@ -1,0 +1,11 @@
+__pycache__/
+*.nb[ci]
+*.pyc
+*.part
+*.zip
+.venv/
+rgb/
+photos/
+cache8.npz
+demo/
+reconstruction/

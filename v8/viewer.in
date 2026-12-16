@@ -1,0 +1,62 @@
+<!DOCTYPE html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>V8 · Regional refinement</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f4f1;color:#132e34;font:15px/1.58 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1080px;margin:auto;padding:30px 24px 52px}h1,h2,p{margin:0}h1{font-size:clamp(27px,4vw,38px);letter-spacing:-1px}h2{font-size:20px;letter-spacing:-.3px}p,small{color:#435f65}strong{font-size:12px;letter-spacing:2px;color:#087065}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+select,button{max-width:100%;font:inherit;font-size:14px;border:1px solid #97b4b3;border-radius:7px;color:#12363d;background:white;padding:8px 10px;cursor:pointer}button:hover{background:#e1f5ec}section{padding:20px 24px;margin:15px 0;border-radius:12px;background:white;border:1px solid #d6e0e1}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;background:#10373f;color:white}.stats b{font-size:26px;font-weight:600}.stats small{color:#c5e2dc;display:block}.duo{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin:15px 0}.label{background:#f2f6f5;border-radius:6px;padding:9px 14px;font-size:14px;margin:8px 0}
+canvas{display:block;width:100%;border-radius:9px;background:#12333a}#heat{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;aspect-ratio:5/3}#heat div{display:grid;place-content:center;text-align:center;border-radius:7px;font-size:13px}#heat b{font-size:20px}input{width:100%;accent-color:#087467}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap;margin:10px 0}td,th{padding:7px 10px;border-bottom:1px solid #e5ecee}th{font-size:13px;color:#426369}td:first-child,th:first-child{text-align:left}.hi{background:#e7f6f1;font-weight:600}.dot{display:inline-block;width:8px;height:8px;background:#b77721;border-radius:50%}
+@media(max-width:720px){main{padding:18px 10px}section{padding:14px}.stats{grid-template-columns:1fr 1fr}.stats b{font-size:22px}.duo{grid-template-columns:minmax(0,1fr)}#heat b{font-size:17px}#heat div{font-size:12px}}
+</style>
+<main><strong>CONDITIONAL RESPONSE / V8</strong><h1>Where does finer detail help?</h1>
+<div class=row><p>Bus and Van · Open Images V5 · Single CPU thread</p>
+<div class=row><select id=split aria-label="Evaluation set"><option value=pooled>All 500 · descriptive</option><option value=test>Original 300</option><option value=holdout>Previous validation 100</option><option value=new>Fresh 100</option></select>
+<select id=mode aria-label="Operating mode"><option value=adaptive>V8 adaptive</option><option value=fast>V8 fast</option></select></div></div>
+<section class=stats id=cards></section>
+<section><div class=row><h2>Inspect local decisions</h2><select id=filter aria-label="Case filter">
+<option value=detail>Fine windows used</option><option value=any>All images</option><option value=skip>No fine windows</option><option value=win>Corrected V7</option><option value=loss>New error vs. V7</option><option value=change>Different from static order</option></select></div>
+<div class=duo><div><canvas id=mask width=800 height=480></canvas>
+<div class=row style="margin-top:8px"><button id=prev>← Back</button><span id=idx></span><button id=next>Next →</button></div><input id=pos type=range min=0 value=0 aria-label="Sample">
+<p id=note></p></div><div><div id=heat></div>
+<div class=label id=counts></div><p>Frequency of selection among all images with fine windows in the chosen set. The illustrated boxes overlap. Position labels are relative to the estimated object crop.</p></div></div>
+<div class=label id=case></div><small><span class=dot></span> Numbered rectangles show the actual processing order over a normalized predicted silhouette. The silhouette is computed offline for display even when a fast decision bypasses segmentation.</small></section>
+<section><h2>Accuracy and cost</h2><div class=scroll><table><thead><tr><th>Method</th><th>Hits</th><th>First choice</th><th>Mean ms</th><th>P95 ms</th><th>CPU ms</th></tr></thead><tbody id=body></tbody></table></div><p id=ctrl></p><p id=compare></p></section>
+<small>Open Images V5 annotations by Google and contributors, CC BY 4.0. The fresh group was held out during development. Speed excludes decoding and initialization. Labels describe two vehicle categories only.</small></main>
+<script>
+const d=PAYLOAD,$=id=>document.getElementById(id),pc=x=>(100*x).toFixed(1)+'%',f=x=>(+x).toFixed(2)
+let subset=[],m='adaptive',ids=[]
+const labels=['Upper left','Upper center','Upper right','Middle left','Center','Middle right','Lower left','Lower center','Lower right']
+function paint(){
+let i=+$('pos').value,r=subset[i],ctx=$('mask').getContext('2d')
+ctx.fillStyle='#133941';ctx.fillRect(0,0,800,480)
+$('idx').textContent=(r?i+1:0)+' / '+subset.length
+if(!r){$('case').textContent='No matching images.';$('note').textContent='';return}
+const bytes=atob(r.mask)
+ctx.fillStyle='#468781'
+for(let j=0;j<3840;j++)if(bytes.charCodeAt(j>>3)&(1<<(7-j%8)))ctx.fillRect(j%80*10,Math.floor(j/80)*10,10,10)
+let w=r[m+'_positions'].split(' ').filter(Boolean).map(Number)
+w.forEach((z,j)=>{let x=z%3*240,y=Math.floor(z/3)*144,c=j<3?'#ffcb70':'#f4ffff'
+ctx.lineWidth=4;ctx.strokeStyle=c;ctx.strokeRect(x+3,y+3,314,186);ctx.fillStyle=c;ctx.fillRect(x+12,y+12,41,41);ctx.fillStyle='#102b37';ctx.font='bold 28px sans-serif';ctx.fillText(j+1,x+24,y+43)})
+$('note').textContent=r.id+' · '+f(r[m+'_ms'])+' ms · '+pc(+r[m+'_area'])+' fine coverage'
+$('case').textContent='Label '+r.label+'   /   V7 '+r.v7+'   /   V8 first choice '+r[m]+'   /   Verdict '+r[m+'_verdict']+'   /   Static order '+r[m+'_static']+'   /   Preview '+r[m+'_preview']
+}
+function render(){
+let split=$('split').value; m=$('mode').value;let g=d[split].group,v=g[m],b=g.v7
+let rows=d.cases.filter(r=>split==='pooled'||r.split===split)
+let detail=rows.filter(r=>r[m+'_positions'])
+let ct=Array(9).fill(0)
+detail.forEach(r=>r[m+'_positions'].split(' ').forEach(x=>ct[+x]++))
+$('heat').innerHTML=ct.map((x,i)=>{let t=x/detail.length;return '<div style="background:rgba(0,102,94,'+(.06+.94*t)+');color:'+(t>.57?'white':'#143039')+'">'+labels[i]+'<b>'+pc(t)+'</b></div>'}).join('')
+$('counts').textContent=detail.length+' of '+v.n+' images used local detail. Mean coverage on those images was '+pc(v.area_when_used)+'.'
+$('cards').innerHTML=[[pc(v.accuracy),'First choice'],[f(v.mean_ms)+' ms','Mean latency'],[f(v.tiles)+' / 9','Mean fine windows'],[pc(v.area),'Mean fine coverage']].map(([x,l])=>'<div><b>'+x+'</b><small>'+l+'</small></div>').join('')
+$('body').innerHTML=Object.entries(g).map(([k,a])=>'<tr class="'+(k===m?'hi':'')+'"><td>'+d.names[k]+'</td><td>'+a.hits+'</td><td>'+pc(a.accuracy)+'</td><td>'+f(a.mean_ms)+'</td><td>'+f(a.p95_ms)+'</td><td>'+f(a.cpu_ms)+'</td></tr>').join('')
+const delta=k=>v.hits-rows.filter(x=>x[m+'_'+k]===x.label).length
+$('ctrl').textContent='With the same early exits, fine processing changed the number of correct decisions by '+delta('preview')+'. With the same number of windows, changing from static to per-image ranking changed it by '+delta('static')+'.'
+$('compare').textContent=v.single+' single labels ('+v.single_hits+' correct), '+v.overlap+' overlapping decisions and '+v.unresolved+' unresolved cases.'
+subset=rows.filter(r=>({detail:!!r[m+'_positions'],any:true,skip:!r[m+'_positions'],win:r[m]===r.label&&r.v7!==r.label,loss:r[m]!==r.label&&r.v7===r.label,change:r[m]!==r[m+'_static']})[$('filter').value])
+$('pos').max=Math.max(0,subset.length-1);$('pos').value=0;paint()
+}
+for(const id of ['split','mode','filter'])$(id).onchange=render
+$('pos').oninput=paint
+function step(q){if(subset.length){$('pos').value=(+$('pos').value+q+subset.length)%subset.length;paint()}}
+$('next').onclick=()=>step(1);$('prev').onclick=()=>step(-1);render()
+</script></html>
