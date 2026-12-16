@@ -22,3 +22,14 @@ mask.png
 /v6/masks/
 /v6/reference/
 /v6/objects.csv
+
+# Local datasets, cached renderings and inference output
+/v*/images/
+/v*/masks/
+/v*/photos/
+/v*/rgb/
+/v*/*_rgb/
+/v*/predictions/
+/v12/demo/
+/v*/training11.npz
+/v*/cache*.npz
