@@ -1,0 +1,87 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V11 | Vehicle structure and completion</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#f4f7fb;color:#152b3d;font:16px/1.48 system-ui,sans-serif;max-width:1100px;padding:36px 20px}
+h1,h2,h3,p{margin:0 0 12px}h1{font-size:clamp(32px,5vw,48px);line-height:1.08;letter-spacing:-.04em}h2{font-size:24px;letter-spacing:-.02em}
+.eyebrow{font:700 12px monospace;letter-spacing:.12em;color:#09655c;text-transform:uppercase;margin-bottom:12px}
+article{background:white;border:1px solid #d9e2eb;padding:24px;border-radius:17px;margin:24px 0}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between}
+select,button{padding:9px 12px;border:1px solid #c8d5dc;background:#fff;border-radius:8px;color:#17374a;font:inherit;max-width:100%;cursor:pointer}button{background:#163a51;color:white;font-weight:600}
+.scroller{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.6;font-variant-numeric:tabular-nums;white-space:nowrap}
+td,th{text-align:right;border-bottom:1px solid #e2e9ef;padding:7px 10px}td:first-child,th:first-child{text-align:left}
+th{font-size:12px;color:#466075}tr.accent{background:#e1f5f0;font-weight:650}tr.base{background:#e5eefb;font-weight:650}
+small,.muted{color:#455f73}#headline{font-size:18px;margin:16px 0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:18px 0}
+figure{margin:0;background:#f4f7fb;border-radius:10px;min-width:0}canvas{width:100%;display:block;border-radius:10px}
+figcaption{text-align:center;font-weight:600;padding:0 0 15px}
+.tag{font-size:14px;font-weight:bold}input{width:100%;accent-color:#087267;margin:16px 0}#detail{margin:14px 0;font-variant-numeric:tabular-nums}#result{margin:12px 0}
+@media(max-width:640px){body{padding:20px 10px}article{padding:14px}.pair{grid-template-columns:1fr}button,select{font-size:14px}}
+canvas{background:#112b3d}figure{background:#112b3d;color:white}.big{font-size:23px;font-weight:bold;color:#126758}
+</style>
+<style>.pair{gap:12px}canvas{background:#f4f7fb}label input{width:auto;vertical-align:middle}#confidence{font-size:14px;color:#564322}.key{display:flex;gap:15px;flex-wrap:wrap;font-size:14px}#detail{font-size:15px}article{padding:20px}@media(max-width:600px){article{padding:12px}.pair{grid-template-columns:1fr 1fr}figcaption{font-size:12px;padding:8px}}</style>
+<div class="eyebrow">Conditional response · Experiment 11</div>
+<h1>Do part relationships improve prediction?</h1>
+<p>Compare methods on the same simulated views. Then inspect the separate photo recognition experiment.</p>
+<article>
+<div class="eyebrow">24 test vehicles · 576 camera views</div>
+<h2>Predicting mirror position and size</h2>
+<p><b>Reference masks supplied.</b> These views isolate geometry. The RGB-only results below measure the effect of estimating the foreground.</p>
+<div class="row">
+<select id="condition" aria-label="Observation"><option value="1">Mirrors removed</option><option value="2">Removed plus 15% gap</option><option value="0">Complete vehicle</option></select>
+<select id="method" aria-label="Model"><option value="4">V11 fused</option><option value="0">V10 silhouette</option><option value="1">V11 outline</option><option value="2">V11 local cues</option><option value="3" selected>V11 relationships</option><option value="5">Misaligned control</option></select>
+<select id="filter" aria-label="Outcome"><option value="all">All views</option><option value="miss">At least one miss</option><option value="gain">Corrected a V10 miss</option><option value="loss">Lost a V10 hit</option><option value="hit">All eligible points hit</option></select>
+</div>
+<div id="result" class="big"></div><div class="row"><span id="stamp" class="tag"></span><div><button id="prev">Previous</button> <button id="next">Next</button></div></div>
+<input id="seek" type="range" min="0" value="0" aria-label="View">
+<div class="pair"><figure><canvas id="full" width="448" height="448"></canvas><figcaption>Original reference</figcaption></figure><figure><canvas id="hidden" width="448" height="448"></canvas><figcaption>Prediction over the observation</figcaption></figure></div>
+<div class="key"><b style="color:#046b53">● Target centroid</b><b style="color:#b53513">✕ Prediction and estimated extent</b></div>
+<label><input type="checkbox" id="anchors"> Show wheel proposals and upper-band center</label>
+<div id="detail"></div><p id="confidence"></p>
+<small>The target centroid and extent refer to visible mirror and support pixels in the original image. The hit radius is 0.10 after normalizing each axis by the original vehicle box. The fitted extent is centered on the predicted centroid for display. Scores use all 841 eligible points before filtering. V10 has no extent prediction. The misaligned control reflects RGB horizontally while retaining the original mask. The display stays in the camera frame.</small>
+</article>
+<article><div class="eyebrow">18 additional bodies · 432 views · no supplied mask at inference</div>
+<h2>How much does the background matter?</h2>
+<p>Both mirror assemblies have been deleted. Each row holds the camera and missing parts fixed. The reference column shows the same model given the true silhouette.</p>
+<div class="scroller"><table><thead><tr><th>Background</th><th>Frozen segmenter</th><th>Automatic route</th><th>Reference mask</th></tr></thead><tbody id="bg"></tbody></table></div>
+<small>The automatic route fits a color plane to the image border when supported. On varied backgrounds it falls back to the learned foreground model.</small></article>
+<article>
+<div class="row"><h2>Recognition on real photographs</h2><select id="group" aria-label="Photo cohort"><option value="new11">400 new photos</option><option value="unseen">400 earlier V10 photos</option></select></div>
+<div class="scroller"><table><thead><tr><th>Model</th><th>Hits</th><th>Accuracy</th><th>Bus recall</th><th>Van recall</th><th>Mean ms</th><th>P95 ms</th><th>CPU ms</th></tr></thead><tbody id="body"></tbody></table></div>
+<div id="headline"></div><small>Only the photo tests measure end-to-end RGB classification. The same-budget control spends the same number of upgrades on the lowest absolute margins. This is an offline replay. See TEST_RESULTS.md for paired tests and limitations.</small>
+</article><footer>Open Images annotations by Google and contributors, CC BY 4.0. This file contains synthetic vehicles and derived measurements only.</footer>
+<script>
+const data=___DATA___,$=id=>document.getElementById(id),pct=x=>(100*x).toFixed(2)+'%',f=x=>(+x).toFixed(2),cells=items=>items.map(x=>'<td>'+x+'</td>').join('')
+function table(){
+ $('bg').innerHTML=['uniform','gradient_noise','textured'].map(s=>'<tr>'+cells([s.replace('_',' '),...['learned','auto','reference'].map(k=>pct(data.background.find(r=>r.scene===s&&r.method===k).rate))])+'</tr>').join('')
+ const g=$('group').value,rs=data.metrics.filter(a=>a.group===g),z=data.rout.find(r=>r.group===g)
+ $('body').innerHTML=rs.map(r=>'<tr class="'+(r.method==='V11_adaptive'?'accent':r.method==='V10_adaptive'?'base':'')+'">'+cells([r.method.replace('_',' '),r.correct+'/'+r.n,pct(r.accuracy),pct(r.bus),pct(r.van),f(r.mean_ms),f(r.p95_ms),f(r.cpu_ms)])+'</tr>').join('')
+ $('headline').textContent='V11 upgraded '+z.upgrades+' of '+z.eligible+' eligible images. Adaptive routing classified '+z.adaptive_correct+' correctly. The margin-only control classified '+z.margin_only_correct+' correctly.'
+}
+let list=[],idx=0,seq=0,c,k
+function render(j){
+ let id=++seq
+ if(!list.length){$('stamp').textContent='No matching views';$('detail').textContent='';$('confidence').textContent='';for(const name of ['full','hidden'])$(name).getContext('2d').clearRect(0,0,448,448);return}
+ idx=(j+list.length)%list.length;$('seek').value=idx
+ let s=list[idx]
+ $('stamp').textContent=(idx+1)+' / '+list.length+'   ·   '+['Urban bus','Van','Coach'][(s.seed-1160000)%3]+' '+s.seed+'   ·   View '+(s.view+1)
+ $('detail').textContent='Azimuth '+f(s.a)+'°   ·   Elevation '+f(s.e)+'°   ·   Distance ratio '+f(s.q)
+ $('confidence').textContent=s.points.map(p=>(p.side>0?'+Y':'−Y')+' error '+p.pred[c][k][2].toFixed(3)+' · visibility score '+f(p.pred[c][k][5])).join('   /   ')||'No eligible reference point'
+ for(const key of ['full','hidden']){
+ let img=new Image(),ctx=$(key).getContext('2d')
+ img.onload=()=>{if(id!==seq)return;ctx.setTransform(2,0,0,2,0,0);ctx.drawImage(img,0,0)
+ if(key==='hidden'&&$('anchors').checked){s.anchors[c].forEach(([x,y],i)=>{ctx.strokeStyle=i===2?'#cc2aec':'#288cff';ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(x,y,5,0,2*Math.PI);ctx.stroke()})}
+ for(const p of s.points){
+ let [x,y]=p.truth,[a,b,err,w,h]=p.pred[c][k];ctx.beginPath();ctx.arc(x,y,3,0,2*Math.PI);ctx.fillStyle='#16be9e';ctx.fill();ctx.strokeStyle='#064541';ctx.lineWidth=1;ctx.stroke()
+ if(key==='hidden'){ctx.strokeStyle='#ed6719';if(w&&h)ctx.strokeRect(a-w/2,b-h/2,w,h)
+ ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(a,b);ctx.stroke();ctx.beginPath();ctx.moveTo(a-3,b-3);ctx.lineTo(a+3,b+3);ctx.moveTo(a-3,b+3);ctx.lineTo(a+3,b-3);ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke();ctx.strokeStyle='#dd3e0b';ctx.lineWidth=1.8;ctx.stroke()}}}
+ img.src=s.images[key==='full'?0:c]
+ }}
+function filter(){
+ c=+$('condition').value;k=+$('method').value
+ let mode=['V10','outline','cues','relations','fused','misaligned'][k],condition=['full','removed','gap'][c],r=data.geo.find(r=>r.condition===condition&&r.method===mode)
+ $('result').textContent=r.hits+' / '+r.eligible+' hits   ·   '+pct(r.rate)+'   ·   Visibility accuracy '+pct(r.visibility)
+ let t=$('filter').value
+ list=data.shots.filter(s=>t==='all'||(t==='hit'?s.points.length&&s.points.every(p=>p.pred[c][k][2]<=.1):t==='gain'?s.points.some(p=>p.pred[c][0][2]>.1&&p.pred[c][k][2]<=.1):t==='loss'?s.points.some(p=>p.pred[c][0][2]<=.1&&p.pred[c][k][2]>.1):s.points.some(p=>p.pred[c][k][2]>.1)))
+ $('seek').max=Math.max(0,list.length-1);render(0)}
+$('group').onchange=table;for(let i of ['condition','method','filter'])$(i).onchange=filter;$('prev').onclick=()=>render(idx-1);$('next').onclick=()=>render(idx+1);$('seek').oninput=e=>render(+e.target.value);$('anchors').onchange=()=>render(idx);table();filter()
+</script></html>

@@ -1,0 +1,11 @@
+group,baseline,challenger,corrected,regressed,delta,p
+new11,V10_adaptive,V11_adaptive,6,10,-0.01,0.454498291015625
+new11,V9_adaptive,V11_adaptive,20,30,-0.025,0.20263875106454066
+new11,V10_economy,V11_adaptive,11,12,-0.0025,1.0
+new11,V11_plain,V11_cues,4,3,0.0025,1.0
+new11,V11_cues,V11_relations,0,0,0.0,1.0
+new11,V11_relations,V11_adaptive,0,0,0.0,1.0
+new11,V11_plain,V11_adaptive,4,3,0.0025,1.0
+unseen,V10_adaptive,V11_adaptive,6,9,-0.0075,0.6072387695312499
+unseen,V11_cues,V11_relations,0,0,0.0,1.0
+unseen,V11_relations,V11_adaptive,0,0,0.0,1.0
