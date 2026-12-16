@@ -1,0 +1,61 @@
+# V9 | Do structural regions help recognize a vehicle?
+
+**Keep V8 as the classification baseline.** V9 identified wheel locations more often than a fixed point. Its structural regions and explicit relationships did not improve Bus versus Van recognition in this study. Mirror location prediction worked on simulated bodies, including a more difficult experiment with both mirrors removed. No real mirror localization label was available.
+
+## Previously unused photographs
+
+The replication cohort has 100 Bus and 100 Van photos. Model parameters were frozen before selecting this group. These images came from an unused portion of the Open Images training split. They were held out from this project's training. This is a project-specific test, separate from the official benchmark.
+
+[[NEW]]
+
+- V9 adaptive corrected five V8 errors and introduced six. The difference is −0.5 percentage points. The exact paired two-sided test gives p = 1.00. The Wilson 95% intervals for accuracy are 76.1–86.7% for V8 and 75.5–86.3% for V9. These data cannot establish equivalence or a reliable advantage.
+- V9 adaptive averaged 2.35 ms more per image (+16.6%) despite using fewer detail windows. It ran the locator on 101 of 200 images. With three windows throughout, V9 graph took 19.30 ms and V8 rank took 14.13 ms. At a similar measured time, V8 all nine reached 82.5% in 19.47 ms. The equal-window comparison does not equalize CPU time.
+- With three structural windows, adding the relationship branch changed 158 correct to 157. With six it changed 164 to 163. These controls share exactly the same selected pixels and local scores. Each combination head was fitted separately. The branch includes both part-level confidence and relative geometry. This comparison does not isolate the pairwise terms alone.
+- V9 adaptive issued 14 overlap and 11 unresolved verdicts. Its 175 single-label decisions were 85.7% accurate at 87.5% coverage. V8 had 174 single-label decisions with 86.2% accuracy. The main table always counts every top choice, including ambiguous cases. The empirical margin interval is a decision aid. It does not estimate the critical precision interval S.
+
+## Previously examined photographs
+
+These 500 photographs were used to evaluate earlier versions. They are useful for regression checks and are reported separately from the replication cohort.
+
+[[OLD]]
+
+V9 adaptive corrected 13 V8 errors and introduced 24 (paired p = 0.099). V9 scored 248/300 on the original set, 82/100 on the earlier validation group and 80/100 on the V8 extension. V8 scored 257/300, 84/100 and 80/100. The V9 hybrid retains V8 ranking for its first three windows and adds structural evidence only for difficult cases. Hybrid also fell short in both cohorts.
+
+## Can the image signal find parts?
+
+The location check runs the locator on every image using the three-window diagnostic mode. The reference box is never supplied to inference. A hit means the highest-ranked point lands inside any associated reference rectangle of that part. A fixed point per part was selected to maximize training hits on a 2.5% grid within the same proposed vehicle crop. Its normalized coordinates were (0.625, 0.875) for wheels and (0.425, 0.800) for plates.
+
+| Group | Candidate | Annotated images | Fixed | V9 | V9 hit rate | Paired p |
+|---|---|---:|---:|---:|---:|---:|
+| Replication | Wheel or tire | 44 | 12 | 26 | 59.1% | 0.0043 |
+| Replication | Registration plate | 16 | 2 | 4 | 25.0% | 0.688 |
+| Previous | Wheel or tire | 218 | 35 | 160 | 73.4% | <0.001 |
+| Previous | Registration plate | 75 | 4 | 15 | 20.0% | 0.0074 |
+
+The training association step found 161 photographs with wheel or tire labels and 29 with plate labels. Predicted crop filtering and minimum size checks further reduce usable positives. Only 17 plate boxes and 358 wheel or tire boxes provided positive training patches before jitter. A candidate can exist when the true part is hidden. The detector always returns a best location, even if weak. The low plate hit rates make plate-dependent regions a plausible failure source. This experiment does not prove that attribution.
+
+Open Images does not link every part to a particular vehicle. For evaluation, we select the largest box for the target category, retain parts whose centers lie inside it and whose area is below 18% of its area, and merge overlaps above IoU 0.55 within each type. Group, depiction and inside flags are excluded. Visibility and truncation can vary. Missing labels, nearby objects and multiple wheels make this a positive-subset pointing score. It cannot measure detection precision, recall on all photographs or semantic part identity across frames.
+
+## Predicting missing mirror positions
+
+A separate continuous response model was trained on 36 procedural vehicles with 32 viewpoints each. Testing used 18 different bodies, six each of urban buses, vans and coaches, with 24 viewpoints per body. Each view contributes two possible mirror sides. Of 864 side-view pairs, 629 showed at least six mirror or support pixels in the original 224 × 224 rendering. The target is the visible pixel centroid. For each axis divide the pixel displacement by the corresponding dimension of the complete silhouette box, then compute the Euclidean norm. We report two tolerances. A value of 0.10 corresponds to one tenth of the width for a purely horizontal error.
+
+| Input or control | Median error | Mean error | Hits ≤ 0.05 | Hits ≤ 0.10 | Rate ≤ 0.10 |
+|---|---:|---:|---:|---:|---:|
+| Fixed point optimized on training views | 0.322 | 0.453 | 69 | 166 | 26.4% |
+| Known camera conditions and body ratios | 0.039 | 0.043 | 411 | 601 | 95.5% |
+| Complete silhouette, top inferred pose | 0.041 | 0.054 | 373 | 552 | 87.8% |
+| Both assemblies removed, top inferred pose | 0.061 | 0.173 | 273 | 438 | 69.6% |
+| Complete silhouette, best candidate selected with truth | 0.034 | 0.045 | 428 | 574 | 91.3% |
+
+The last row is an oracle diagnostic per point. A deployable system cannot select that candidate with ground truth. The known-condition row also has privileged inputs. The fixed baseline maximizes the 0.10 hit rate on a grid with 0.02 spacing. Counts share bodies and views and should not be treated as 629 independent vehicles.
+
+For the removal experiment, both mirror assemblies are deleted from the face list before rasterization. Framing and the camera stay fixed. The inverse sees only the remaining binary silhouette and uses its own crop. The complete box is used to express scoring errors after inference. The gap between median and mean errors reflects some large misses. Cases where the mirrors are originally invisible do not contribute to the position score. The result covers projected points under a shared simulator, not a restoration of mirror shape, image texture or real hidden geometry. The mirror prior does not vote in the photograph classifier.
+
+## Measurement and reproducibility
+
+Measurements use an Intel Xeon Platinum 8573C, one pinned logical CPU, one software thread per library, no GPU and one image per call. All 12 pipelines were warmed three times and executed independently in randomized order for each image. The timer starts from decoded RGB at up to 512 pixels on the long side. It includes requested segmentation, part search, refinement and automatic geometric review. Downloads, image decoding, model initialization, optional visualization and first compilation are excluded. CPU ms measures process time. We did not measure power, energy, FLOPs or training compute. Wall time is sensitive to machine load. The paired values use two-sided exact binomial tests of discordant predictions with no adjustment for multiple exploratory comparisons.
+
+All photos retain backgrounds. Each cohort is balanced and targets large vehicles with a labeled box covering at least 20% of the frame. Exclusions check IDs and source hashes. Processed PNG hashes are also unique across the 1,300 project photos. Near duplicates, scene context and label ambiguity remain possible. These tests cover a two-class problem. They do not evaluate general object recognition, metric depth, arbitrary occlusion or physical material properties. This experiment compares V8 and V9 only. No external foundation model was run on the new cohort.
+
+The archive contains the offline viewer, raw predictions, timing traces, per-image point checks, paired tests and frozen model hashes. See README.md for commands, data provenance and license links.
