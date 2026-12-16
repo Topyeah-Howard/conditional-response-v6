@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V7 · Precision and recognition</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5f0;color:#152e35;font:15px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}main{max-width:1050px;margin:auto;padding:32px 22px}header,.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,4vw,39px);letter-spacing:-.035em}h2{font-size:19px;margin-bottom:8px}p,small{color:#48656b}strong{color:#087864;letter-spacing:2px;font-size:12px}section{margin:16px 0;padding:21px 24px;border-radius:13px;background:white;border:1px solid #dce3e0}select{color:#153d44;background:#fff;padding:9px;border-radius:7px;font:inherit;border:1px solid #729794}.big{font-size:25px;font-weight:650}
+.metrics{background:#103e42;color:white;display:grid;grid-template-columns:repeat(4,1fr);gap:16px}.metrics small{display:block;color:#c0e0dc}.bar{height:10px;border-radius:6px;background:#248878}.line{display:grid;align-items:center;grid-template-columns:58px 1fr 64px 1fr 74px;gap:12px;font-size:14px;padding:4px 5px}.line div:nth-child(4){background:#b46b35}.line span{text-align:right}.line:first-child{font-weight:600}.hi{background:#e8f5f1}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;text-align:right;white-space:nowrap}td,th{padding:7px;border-bottom:1px solid #dfebe6}td:first-child,th:first-child{text-align:left}th{font-size:13px;color:#496772}.grid{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:10px;margin:14px 0}img{display:block;width:100%;height:128px;object-fit:contain;background:#101010;border-radius:6px;margin-bottom:5px}input{accent-color:#057665;width:180px}#cell{background:#eff5f3;padding:12px 16px;border-radius:8px;margin:10px 0}
+@media(max-width:650px){main{padding:15px 9px}section{padding:13px}.metrics,.grid{grid-template-columns:repeat(2,1fr)}.line{grid-template-columns:45px 1fr 50px 1fr 56px;gap:5px;font-size:12px}.big{font-size:21px}}
+</style>
+<main><strong>V7 / VEHICLE RECOGNITION</strong>
+<header><h1>How much detail helps?</h1><select aria-label="Data split" id="split"><option value="test">Original test · 300</option><option value="holdout">New validation · 100</option></select></header>
+<p>Bus vs. Van on Open Images. Single CPU thread, one image per call. V7 uses 600 classifier training photos unless indicated.</p>
+<section class="metrics" id="cards"></section>
+<section><h2>Accuracy and latency by precision</h2><p>Each setting uses the same segmentation model. Green shows accuracy and ochre shows mean latency from decoded RGB to label.</p>
+<div id="chart"></div>
+<div class="row"><label for="level">Inspect a level</label><input type="range" id="level" min="0" max="8" value="4"></div><div id="cell"></div>
+<small>Recall is the fraction of true class members retained. Intrusion is the fraction of the other class assigned this label. S controls the image grid, independently of 3D projection resolution.</small></section>
+<section><h2>Which steps earned their cost?</h2><div class="scroll"><table><thead><tr><th>Pipeline</th><th>Hits</th><th>Accuracy</th><th>Mean ms</th><th>P95 ms</th><th>CPU ms</th></tr></thead><tbody id="body"></tbody></table></div>
+<p id="coverage"></p></section>
+<section><h2>Can one incomplete outline predict other views?</h2><div class="grid">
+<div><img alt="Partial input" src="data:image/png;base64,IMAGE_observed">Observed</div><div><img alt="Predicted outline" src="data:image/png;base64,IMAGE_completion">Completed</div>
+<div><img alt="Predicted left view" src="data:image/png;base64,IMAGE_minus35">−35° offset</div><div><img alt="Predicted right view" src="data:image/png;base64,IMAGE_plus35">+35° offset</div></div>
+<p>Simulated example. Each view is normalized independently. The outlines are predictions from a simplified body model. No hidden-view ground truth was available for the real photos.</p></section>
+<small>Google Open Images V5 annotations · CC BY 4.0. Model comparisons are limited to a balanced two-class subset with large targets.</small>
+</main>
+<script>
+const d=PAYLOAD, $=id=>document.getElementById(id), pct=x=>(100*x).toFixed(1)+'%',f=x=>(+x).toFixed(2)
+function render(){
+ const g=d.grid.filter(r=>r.split===$('split').value),m=d.metrics.filter(r=>r.split===$('split').value),v=m.find(r=>r.model==='adaptive600')
+ $('cards').innerHTML=[[pct(v.accuracy),'V7 first choice'],[f(v.mean_ms)+' ms','V7 mean latency'],[v.wins+' / '+v.losses,'V6 errors fixed / introduced'],[v.reviews+' / '+v.n,'3D reviews']].map(([a,b])=>'<div><div class="big">'+a+'</div><small>'+b+'</small></div>').join('')
+ const index=+$('level').value, level=r=>r.level.replace('s_','S = ')
+ $('chart').innerHTML='<div class="line"><b>Level</b><div>Accuracy</div><span>%</span><div>Time</div><span>ms</span></div>'+g.map((r,i)=>'<div class="line '+(i===index?'hi':'')+'"><b>'+level(r)+'</b><div class="bar" style="width:'+pct(r.accuracy)+'"></div><span>'+pct(r.accuracy)+'</span><div class="bar" style="width:'+pct(r.mean_ms/20)+'"></div><span>'+f(r.mean_ms)+'</span></div>').join('')
+ const a=g[index]
+ $('cell').textContent=level(a)+' · Bus recall '+pct(a.bus_recall)+', intrusion '+pct(a.bus_intrusion)+' · Van recall '+pct(a.van_recall)+', intrusion '+pct(a.van_intrusion)
+ $('body').innerHTML=m.map(r=>'<tr class="'+(r===v?'hi':'')+'"><td>'+d.names[r.model]+'</td><td>'+r.hits+'</td><td>'+pct(r.accuracy)+'</td><td>'+f(r.mean_ms)+'</td><td>'+f(r.p95_ms)+'</td><td>'+f(r.cpu_ms)+'</td></tr>').join('')
+ $('coverage').textContent='The table scores every first choice. With ambiguity enabled, V7 assigned a single label to '+v.single+' photos ('+v.single_correct+' correct), both labels to '+v.overlap+' and no label to '+v.unresolved+'.'
+}
+$('level').oninput=render;$('split').onchange=render;render()
+</script></html>

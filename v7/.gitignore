@@ -1,0 +1,10 @@
+__pycache__/
+*.nb[ci]
+*.pyc
+*.part
+*.zip
+.venv/
+rgb/
+photos/
+train_cache.npz
+views/
