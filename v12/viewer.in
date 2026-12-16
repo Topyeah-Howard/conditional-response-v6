@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V12 • Where does the next measurement go?</title>
+<style>
+*{box-sizing:border-box}body{background:#0c1926;color:#f0f6fb;font:16px/1.5 system-ui,sans-serif;margin:0}main{max-width:1150px;margin:auto;padding:4vw 3vw}h1{font-size:clamp(26px,4vw,50px);line-height:1.07;letter-spacing:-.045em;margin:.4em 0}h2{font-size:23px;margin:1.4em 0 .5em}p{max-width:80ch;color:#bdccdb}small{color:#51d3b7;font-weight:700;letter-spacing:.14em}nav{display:flex;flex-wrap:wrap;gap:13px;align-items:center;padding:15px 0}select,button{background:#203446;color:white;border:1px solid #526273;border-radius:6px;font:inherit;padding:7px 12px}button{cursor:pointer}input{accent-color:#4edbc1;flex:1;min-width:100px}.images{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}img{width:100%;border-radius:6px;display:block}figure{margin:0}figcaption{font-weight:600;margin-bottom:6px}.line{padding:12px 0;color:#7be6d4;font-variant-numeric:tabular-nums}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}td,th{border-bottom:1px solid #294151;padding:9px}td:first-child,th:first-child{text-align:left}th{font-size:13px;color:#a3b5c6}tr.chosen{color:#61e4c6;background:#12303b}b{color:#fff}@media(max-width:720px){.images{grid-template-columns:1fr 1fr}body{font-size:14px}main{padding:20px 4vw}}
+</style>
+<main><small>CONDITIONAL RESPONSE / 12</small><h1>Where does the next measurement go?</h1>
+<p>One parked vehicle stays in view for five frames. The other appears in frame six. Reverse the order to see how history changes the response to the same final image.</p>
+<nav><select id="scene" aria-label="Vehicle order"></select><button id="back" aria-label="Previous frame">←</button><input type=range min=0 max=7 value=5 aria-label="Frame" id="time"><button id="next" aria-label="Next frame">→</button></nav>
+<div class="line" id="info" aria-live=polite></div>
+<label><input id="multi" type="checkbox"> Show the component union in the error panel</label><div class="images">
+<figure><figcaption>RGB observation</figcaption><img id="im" alt="Input scene"></figure>
+<figure><figcaption>Priority before reuse</figcaption><img id="heat" alt="Priority by tile"></figure>
+<figure><figcaption>Fine probes &amp; outline</figcaption><img id="out" alt="Orange probes and cyan outline"></figure>
+<figure><figcaption>Foreground errors</figcaption><img id="error" alt="Segmentation errors"></figure>
+</div>
+<p>Brighter tiles have higher priority. <b style="color:#ffb029">Orange</b> marks newly sampled areas in the third panel. In the last panel, <b style="color:#2ccdb1">green</b> marks correct foreground, <b style="color:#f66c63">red</b> missed pixels and <b style="color:#f7b64a">gold</b> extra pixels. The default mask keeps one component. Toggle the union to inspect how many missed pixels survive in the other components.</p>
+<h2>Single-image tests</h2><select id="test" aria-label="Benchmark group"><option value="vehicle">Vehicle photos · 300</option><option value="diverse">Other photos · 160</option><option value="unseen">Held-out classes · 80</option><option value="texture">Textured renders · 432</option><option value="photo_composite">Compressed composites · 144</option></select>
+<div class=scroll><table><thead><tr><th>Method</th><th>Fine tiles</th><th>Mask IoU</th><th>Boundary F1</th><th>Mirror hits</th><th>Mean ms</th></tr></thead><tbody id="results"></tbody></table></div>
+<p>Each frame has 256 tiles. Time covers foreground inference on one CPU thread. The oracle uses the supplied foreground. Mirror localization is scored only on renders. The scenes above are a separate two-vehicle stress test.</p>
+</main><script>
+const data=DATA_HERE, el=id=>document.getElementById(id),timeEl=el('time'),sceneEl=el('scene');
+data.cases.forEach((c,i)=>sceneEl.add(new Option('Pair '+(c.key+1)+' • '+(c.side?'right':'left')+' first',i)));
+function show(){const t=+timeEl.value,f=data.cases[sceneEl.value].frames[t]; for(const k of ['im','heat','out','error']) el(k).src=data.assets[f[k=='error'&&el('multi').checked?'extra':k]];el('info').textContent='Frame '+(t+1)+' / 8   ·   '+(t==5?'Arrival':t==0?'Initial scan':'Stationary')+'   ·   '+f.count+' new tiles   ·   '+f.cached+' cached tiles';}
+el('multi').onchange=sceneEl.onchange=timeEl.oninput=show;
+el('back').onclick=()=>{timeEl.stepDown();show()};el('next').onclick=()=>{timeEl.stepUp();show()};
+function table(){const pct=x=>(100*x).toFixed(2)+'%';el('results').innerHTML=data.results.filter(r=>r.group==el('test').value).map(r=>'<tr class="'+(r.method=='adaptive'?'chosen':'')+'">'+[r.method,r.tiles?Math.round(r.tiles):'—',pct(r.iou),pct(r.bf),r.rate?pct(r.rate):'—',r.ms?(+r.ms).toFixed(2):'—'].map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')}
+el('test').onchange=table;show();table()
+</script></html>
