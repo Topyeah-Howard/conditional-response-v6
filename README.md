@@ -1,8 +1,73 @@
-# Conditional response perception · V6–V12
+# Conditional response perception · V12
 
-This repository follows a series of CPU experiments on vehicle recognition, missing-part projection and foreground attention. Each version includes its own source, fitted weights, test records and English report.
+V12 divides each image into 256 tiles and spends extra computation on uncertain boundaries and regions that have changed. On **540 Open Images photographs**, refining 64 tiles instead of all 256 cut mean segmentation time by **46.3%**. Foreground overlap stayed nearly identical, while full refinement produced slightly sharper boundaries.
 
-**[Experimental history](EXPERIMENTS.md) · [V12 quick start](v12/README.md) · [V12 results](v12/TEST_RESULTS.md) · [V6 comparison with vision models](compare6/V6_COMPARISON.md)**
+[Full V12 test report](v12/TEST_RESULTS.md) · [Code and model weights](v12/) · [Offline attention viewer](v12/attention.html) · [Experiment history](EXPERIMENTS.md)
+
+## Foreground segmentation on real photographs
+
+The test covers 300 bus and van photos, 160 photos from eight other training categories and 80 photos from four held-out categories. Mask IoU measures overlap with the annotated foreground. Boundary F1 measures how closely the predicted outline follows the annotated edge.
+
+| Method | Tiles refined | Mask IoU | Boundary F1 | Mean time per image |
+|---|---:|---:|---:|---:|
+| V11 baseline | — | 61.96% | 27.61% | 9.75 ms |
+| V12 coarse only | 0 | 63.62% | 29.00% | 16.78 ms |
+| V12 uniform sampling | 64 | 63.77% | 30.29% | 22.63 ms |
+| **V12 adaptive attention** | **64** | **63.93%** | **32.45%** | **22.55 ms** |
+| V12 full refinement | 256 | 63.90% | 33.30% | 41.97 ms |
+
+**Where attention helped.** With the same 64-tile budget, adaptive selection improved boundary F1 by **2.16 percentage points** over uniform sampling (paired 95% interval +1.58 to +2.71). The IoU gain was only 0.16 points (−0.32 to +0.65), so the evidence for better overall overlap is inconclusive. V11 remained the fastest single-image method.
+
+Timing covers segmentation of decoded RGB on one Intel Xeon Platinum 8573C CPU thread after warm-up. [Pooled results and intervals](v12/results/pooled.csv) · [Results by category group](v12/results/summary.csv)
+
+## How much work can V12 reuse across frames?
+
+The test used **24 controlled sequences totaling 384 frames**. We transformed still images to simulate noise, moving occluders, horizontal pans and scene cuts. Performance on recorded video remains untested.
+
+| Policy | Mean tiles refined per frame | Mask IoU | Mean latency | P95 latency |
+|---|---:|---:|---:|---:|
+| Full refinement | 256.0 | 83.52% | 40.28 ms | 43.96 ms |
+| Adaptive, history reset each frame | 64.0 | 83.16% | 20.62 ms | 22.82 ms |
+| Uniform sampling with memory | 36.8 | 82.14% | 14.85 ms | 23.21 ms |
+| **Adaptive attention with memory** | **36.8** | **83.14%** | **14.85 ms** | **23.21 ms** |
+
+Reusing earlier measurements cut mean latency by **28.0%** relative to resetting the adaptive policy each frame. P95 latency increased slightly. On 96 exact repeats, V12 refined just nine tiles per frame and averaged **4.31 ms**. [Results by event](v12/results/events.csv)
+
+### When a second vehicle appears
+
+For 18 simulated vehicle pairs, we reversed which vehicle appeared first. Each pair ended with exactly the same image in both trials. Across 36 trials, newly refined tiles covered **99.28% of the arriving vehicle** and **33.50% of the earlier vehicle**. Without memory, both received 89.50% coverage.
+
+Coverage measures where the model spent computation. The default single-region mask retained only 66.38% of the arriving vehicle's pixels. Keeping multiple foreground regions raised the combined two-vehicle IoU from **54.09% to 87.52%**. This optional mode does not track individual identities. [Arrival results](v12/results/arrival_summary.csv)
+
+## Where missing-part projection still fails
+
+We removed both mirrors from simulated vehicles and used the V11 projector to predict their original positions. A hit requires a center error of at most 0.10 after scaling horizontal and vertical offsets by vehicle width and height. The table reports **mirror localization**, separate from segmentation and vehicle classification.
+
+| Foreground input | Procedural textures · 432 views | Blurred JPEG composites on photo backgrounds · 144 views |
+|---|---:|---:|
+| V11 RGB | 7.03% | 7.83% |
+| V12 coarse only | 76.04% | 12.44% |
+| **V12 adaptive attention** | **89.30% (559/626)** | **9.22% (20/217)** |
+| Supplied reference mask | 88.34% | 88.48% |
+
+The coarse model trained on similar textures already accounted for most of the first gain. On the harder composites, supplying the true foreground raised the hit rate from 9.22% to 88.48%. **Foreground extraction under unfamiliar conditions remains the main limitation.** The second experiment changed the vehicle models, background, blur and compression together, so it cannot isolate any one cause.
+
+## Try V12
+
+After cloning, open [v12/attention.html](v12/attention.html) locally. Reverse the vehicle order and inspect frame six to see how history changes the sampling pattern. Toggle the component union to compare foreground errors.
+
+To reproduce the arrival example from the repository root with Python 3.12, run the following commands.
+
+```bash
+python -m pip install -r v12/requirements.txt
+cd v12
+python -m unittest -v
+python predict.py before.png before.png before.png before.png before.png after.png --multiple --out demo
+```
+
+In the output overlays, amber marks newly refined tiles and cyan traces the dominant foreground. The optional union mask is saved separately. See the [V12 guide](v12/README.md) for training and benchmark reproduction.
+
+## Earlier experiments
 
 | Version | Question | Results |
 |---|---|---|
@@ -12,23 +77,13 @@ This repository follows a series of CPU experiments on vehicle recognition, miss
 | [V9](v9/) | Can landmarks predict other parts? | [Original study](v9/TEST_RESULTS.md) |
 | [V10](v10/) | Can each region use a different precision? | [Original study](v10/TEST_RESULTS.md) |
 | [V11](v11/) | Can visible parts locate a missing mirror? | [Corrected projection study](v11/TEST_RESULTS.md) |
-| [V12](v12/) | Where should a fixed attention budget go? | [Still images and controlled sequences](v12/TEST_RESULTS.md) |
 
 > **Correction.** The original V9 and V10 synthetic mirror removal sometimes left indicator lights visible. Use the [V11 replay](v11/results/legacy_audit.csv) for corrected historical scores. Photo classification is unaffected.
 
-## Try V12
+To check V6 through V12 offline, install the root `requirements.txt` and run `python verify_versions.py` from the repository root. Use a separate copy for retraining because the experiment scripts can replace results.
 
-Open [the attention viewer](v12/attention.html) locally after cloning. Use the order selector to compare identical images after different histories. To run the supplied example on Python 3.12, start from the repository root.
-
-~~~bash
-python -m pip install -r v12/requirements.txt
-cd v12
-python predict.py before.png before.png after.png --multiple --out demo
-~~~
-
-For all seven offline suites, install the root requirements and run `python verify_versions.py` at the repository root. Each version runs in a separate process. The original `python run_tests.py` still checks V6 alone. Use a separate copy for retraining because the experiment scripts can replace results. Open HTML files locally to use their interactive controls.
-
-## Original V6 benchmark
+<details>
+<summary>Original V6 recognition benchmark and setup</summary>
 
 V6 finds one prominent foreground object using local image responses. For vehicle recognition, a small classifier reads the resulting outline and predicts **Bus** or **Van**. This repository contains the segmentation experiments and the CPU comparison against CLIP, SigLIP and SigLIP 2. All project weights, evaluation records and offline summaries are included.
 
@@ -79,6 +134,8 @@ The mask uses white for the foreground. The classification command defaults to t
 
 This standalone release preserves the V6 experiment from commit `d894041` of the original project. Reproducing it requires no checkout of that project. The [benchmark guide](compare6/README.md) explains how to restore external assets and rerun the full comparison in a separate working copy.
 
-### Data and attribution
+</details>
+
+## Data and attribution
 
 Google and Open Images contributors provide [Open Images V5](https://storage.googleapis.com/openimages/web/download_v5.html). The segmentation annotations are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The dashboard converts selected annotations into error maps. Photo rights and attribution follow the individual sources. Original photographs and third-party pretrained weights are excluded. The experiment guides link to the model providers and describe checksum verification.
