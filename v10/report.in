@@ -1,0 +1,72 @@
+# V10 | Part-specific precision and missing mirror projection
+
+**The clearest gain was in synthetic completion.** Given only a silhouette with both mirror assemblies removed, V10 placed 787 of 842 eligible points within tolerance, compared with 589 for V9. In the separate real-photo task, V9 adaptive had a slightly higher first-choice accuracy and lower latency than V10 adaptive on the new cohort. Retain V9 as a practical photo baseline. V10 provides an experimental part-level trace and a stronger completion model under the tested rendering conditions.
+
+## 1. New photographs
+
+The 400 previously unused Open Images photographs contain 200 Bus and 200 Van examples. The main benchmark kept every image in the denominator. The decision requires one first choice, even when the separate verdict reports ambiguity.
+
+[[unseen]]
+
+- Relative to V8 adaptive, V10 adaptive corrected 23 mistakes and introduced 8, a 3.75 percentage point increase (paired p = 0.0107). Relative to V9 it corrected 12 and introduced 14, a 0.50 point decrease (p = 0.845). Wilson 95% intervals span 81.44–88.39% for V10 and 81.98–88.84% for V9. These results offer no evidence of a reliable advantage over V9. Multiple comparisons were exploratory.
+- Fixed S = 6, 12 and 18 produced 336, 340 and 341 correct. Increasing S did not show a clear reversal in aggregate accuracy over these three scales. The mixed policy and fixed S = 18 disagreed on 22 photos, with 11 wins in each direction. A shared total can conceal different mistakes.
+- Mixed uses part-specific scale choices and evidence thresholds throughout. Ungated keeps weak locations. Mixed corrected 9 and lost 4 relative to ungated (p = 0.267). The body-only diagnostic reached 344/400. Adding the final wheel and mirror stage to it corrected 3 and lost 6 (p = 0.508). These heads were fitted separately. The small differences do not establish a causal effect of any individual part.
+- V10 adaptive reduced mean latency by 40.1% compared with fixed S = 18 and obtained the same number correct. It used 25.5% more wall time than V9 adaptive. The foreground stage was skipped 120 times. Just 54 photographs reached the small-part search. The quality gate accepted 36 wheel regions and 23 projected mirror regions. These counts measure processing decisions. No real mirror annotations were available for localization scoring.
+- The V10 adaptive verdict classified 357 images unambiguously, of which 88.80% were correct. Another 23 had overlapping labels and 20 were unresolved. The ambiguity thresholds are empirical score quantiles and differ from the precision choices below.
+
+## 2. What the training folds say about S
+
+S is the number of gradient cells across each side of a sampled patch. A higher value requests more pixels and finer spatial features. It cannot recover information absent in the input. For each role we retained tested scales whose mean training-fold log loss was within one paired standard error of the best scale. Each row uses predictions for the corresponding part alone. The two end regions share coefficients.
+
+| Region | Accepted values | Interpretation |
+|---|---|---|
+| Body | 12, 18 | Similar loss at both scales |
+| Upper glazing band | 12, 18 | Fine sampling when source pixels permit |
+| Lower band | 12 | Mean loss rises again at 18 |
+| Paired ends | 12, 18 | The direction of travel remains unspecified |
+| Wheel candidate | 18 | Best log loss at 18 despite slightly higher raw accuracy at 12 |
+| Mirror candidate | 12, 18 | Lowest standalone discrimination among these roles |
+
+For the lower band, Van images mistaken for Bus fell from 25.67% at S = 6 to 23.67% at 12 and rose to 26.33% at 18. The Bus recall rates were 73.33%, 74.67% and 75.33%. This illustrates a trade-off, without establishing the proposed within-class fragmentation mechanism. The experiment did not measure pairwise intersection of physical features, a continuous critical interval or a universal threshold for the word Bus. See results/precision.csv for both rates and the selection statistics. S = 6 is also used for cheap context and as a fallback for small patches.
+
+## 3. Simulated removal and occlusion
+
+Training used 54 procedural bodies at 36 views each, both complete and without mirror assemblies. New evaluation used 24 separate bodies, eight each of urban buses, vans and coaches, at 24 views each. Each silhouette supplies up to two mirror targets. Of 1,152 possible side-view pairs, 842 have at least six visible mirror or support pixels in the complete rendering. We score these same points under three observations.
+
+- Full uses the complete binary silhouette.
+- Removed deletes both mirror assemblies from the mesh before rasterization, retaining the camera and framing.
+- Gap also removes a vertical strip 15% of the remaining silhouette width at a seeded random horizontal position. The strip is absent from training. This additional stress test was introduced after observing the removal experiment.
+
+[[geometry]]
+
+The reference point is the visible centroid in the full rendering. Divide pixel displacement by full silhouette width and height separately, then take the Euclidean norm. A hit requires error ≤ 0.10. The stricter column uses 0.05. The inverse receives only the observed silhouette and derives its own box. The top hypothesis is used throughout. Median azimuth error is the absolute circular difference across camera views. The same vehicle contributes many correlated observations.
+
+The gap lowered V10 adaptive performance to 746/842. In this setting 99.65% of views triggered fine geometry. Full and removed views triggered fine geometry on 82.47% and 80.21% of views. The coarse and fine models differ in profile resolution, Fourier order and forest size. V10 also uses more bodies, direct position supervision and explicit missing-mirror examples. The gain over V9 cannot be assigned to precision alone. The projected point does not reconstruct mirror shape, texture, real hidden surfaces or true motion. The test uses the same generator family as training.
+
+On the 18 bodies previously used by V9, the removal score was 438/629 for V9 and 575/629 for V10 adaptive. The archive also records per-view visibility scores, modes and an oracle diagnostic. The oracle chooses the closest available candidate using truth and is excluded from the main rates.
+
+## 4. Previously evaluated photographs
+
+These results provide regression checks. Do not pool the two groups with the new images as a fresh test.
+
+### V9 replication cohort
+
+[[replication]]
+
+### Earlier pooled cohort
+
+[[previous]]
+
+## 5. Exploratory lower-cost mode
+
+After the primary measurements, profiling identified image resizing and histogram computation as major costs. A budget search over eight body layouts used training-fold outputs only. The new mode keeps S = 18 for the body, 12 for the upper band, 6 for both ends and skips the lower band. It retains the small-part branch for difficult images. These are same-run timings on the 400 photographs already examined above.
+
+[[economy]]
+
+The economy mode reduced mean latency by 29.6% relative to V10 adaptive in this rerun. It corrected eight errors and introduced fourteen, reducing accuracy by 1.50 points. It remains an exploratory option. The original two baselines reproduced their exact decision traces across runs.
+
+## Protocol
+
+The 600 training photographs were held fixed. Open Images provides the labels. The new cohort was selected from unused upstream training records and withheld from this project. Photos retain backgrounds and have a labeled vehicle covering at least 20% of the image. Both categories are balanced. Exact IDs and image hashes are distinct across 1,700 photographs. Near duplicates and contextual correlations remain possible. This binary test does not measure open-set recognition or general scene understanding.
+
+A single logical CPU on an Intel Xeon Platinum 8573C processed one image at a time. Each method ran independently from the same decoded RGB data in randomized order after three warm-ups. The timer includes any triggered segmentation, part search and ambiguity review. It excludes downloads, decoding, model initialization, compilation and requested visualizations. CPU ms measures process time. No GPU, energy meter or FLOP counter was used. The machine was shared, and wall times vary across runs. Paired tests are two-sided exact binomial tests on discordant predictions without multiplicity correction. This round compares the supplied algorithm versions. No external foundation model was measured on this cohort.

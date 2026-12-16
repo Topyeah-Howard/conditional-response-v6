@@ -1,0 +1,25 @@
+{
+  "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "python": "3.12.14 (main, Aug 25 2026, 14:00:49) [Clang 22.1.3 ]",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "opencv": "4.11.0",
+  "numpy": "2.3.5",
+  "sha256": {
+    "completion.npz": "76ad02e354f0d6554760066a069bce50931639a5ea9821a4c28172f8c07a30f1",
+    "local_weights.npz": "1e5b4a39076992968671ec614ffd8bf953057683d7e4b42c875d4682dad99b05",
+    "inverse.npz": "2bc8cc5cada83bb259524f95ea993b719681eab673d49d90a2f64fd443d3adc4",
+    "detectors.npz": "c5cc1eaa69e2a542aff6e38e2c6747ede271475af869fe24b0ce531e932763bd",
+    "mirror9.npz": "dca3d3f1957797f115dba35e8f87f07063a97275d23bd8708010a421f85ff6fa",
+    "parts9.npz": "c60d705d491de814bb9dfa8d3fc09e79c5a575b509725469ea79c533b3aa228a",
+    "vehicle400_0.npz": "32cb87172a76458e39942e053987985b145f31e39f0c56fd351c9eb1d1f988c4",
+    "policy8.json": "e354fc86fce120adcf8abea49807a1199e513f9dc82e2f8bd1ab58f7b6411257",
+    "policy9.json": "c1d87040a06a5f29810f2df2ddf75a401cf3e626110467c05f19fdd918bfd825",
+    "policy10.json": "e4deb2ccdb4508a403c70f6d31aea2919c373ee1638026c78e8759d7ce5844f8",
+    "scene10.npz": "1ae60fd2ba9c97b301b3bc7fe45aa95625b6691057dde073189df3fd8285af5e",
+    "experts.npz": "b41f6fccaf96f53cbcf71b1311938f4841d4badddd725fa8b5e498585a6cc6fc",
+    "manifest.json": "97f92a4e351fd17f289c1fe76ed8fad90a717987cb0c2c144fd5f0b032376fd8",
+    "replication.json": "54cb535e3464dc344d6465c081336f0c641b50cd9646808a5550061c0352c5e9",
+    "unseen.json": "c7be1344648453d81f6e171b640a3e2c4218f9d072d6a1d99951aa14d6c78881",
+    "economy.json": "9461dd2970d12ede172a1b455bfae9bcde3266727a3cb550a4eb05b945de48c2"
+  }
+}

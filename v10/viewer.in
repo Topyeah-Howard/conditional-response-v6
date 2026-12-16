@@ -1,0 +1,77 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V10 | Part precision and completion</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#f4f7fb;color:#152b3d;font:16px/1.48 system-ui,sans-serif;max-width:1100px;padding:36px 20px}
+h1,h2,h3,p{margin:0 0 12px}h1{font-size:clamp(32px,5vw,48px);line-height:1.08;letter-spacing:-.04em}h2{font-size:24px;letter-spacing:-.02em}
+.eyebrow{font:700 12px monospace;letter-spacing:.12em;color:#09655c;text-transform:uppercase;margin-bottom:12px}
+article{background:white;border:1px solid #d9e2eb;padding:24px;border-radius:17px;margin:24px 0}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between}
+select,button{padding:9px 12px;border:1px solid #c8d5dc;background:#fff;border-radius:8px;color:#17374a;font:inherit;max-width:100%;cursor:pointer}button{background:#163a51;color:white;font-weight:600}
+.scroller{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.6;font-variant-numeric:tabular-nums;white-space:nowrap}
+td,th{text-align:right;border-bottom:1px solid #e2e9ef;padding:7px 10px}td:first-child,th:first-child{text-align:left}
+th{font-size:12px;color:#466075}tr.accent{background:#e1f5f0;font-weight:650}tr.base{background:#e5eefb;font-weight:650}
+small,.muted{color:#455f73}#headline{font-size:18px;margin:16px 0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:18px 0}
+figure{margin:0;background:#f4f7fb;border-radius:10px;min-width:0}canvas{width:100%;display:block;border-radius:10px}
+figcaption{text-align:center;font-weight:600;padding:0 0 15px}
+.tag{font-size:14px;font-weight:bold}input{width:100%;accent-color:#087267;margin:16px 0}#detail{margin:14px 0;font-variant-numeric:tabular-nums}#result{margin:12px 0}
+@media(max-width:640px){body{padding:20px 10px}article{padding:14px}.pair{grid-template-columns:1fr}button,select{font-size:14px}}
+canvas{background:#112b3d}figure{background:#112b3d;color:white}.big{font-size:23px;font-weight:bold;color:#126758}
+</style>
+<div class="eyebrow">Conditional response · V10</div>
+<h1>How much detail helps?</h1>
+<p>Vehicle recognition in photographs and mirror projection on simulated vehicles are measured separately.</p>
+<article><div class="row"><h2>Bus or van?</h2><select id="group" aria-label="Image cohort"><option value="unseen">400 new photos</option><option value="replication">200 V9 photos</option><option value="previous">500 earlier photos</option><option value="economy">400 reused · exploratory rerun</option></select></div>
+<div id="headline"></div>
+<div class="scroller"><table><thead><tr><th>Pipeline</th><th>Correct</th><th>Accuracy</th><th>Bus recall</th><th>Van recall</th><th>Mean ms</th><th>P95 ms</th><th>CPU ms</th></tr></thead><tbody id="body"></tbody></table></div>
+<p class="muted">Every photo contributes one first choice. The timer includes automatic foreground estimation and geometric review when triggered. S measures gradient cells per side within a crop.</p>
+<h3>Adaptive precision by region</h3>
+<div class="scroller"><table><thead><tr><th>Region</th><th>Used</th><th>Weak evidence</th><th>Early exit</th><th>S = 6</th><th>S = 12</th><th>S = 18</th></tr></thead><tbody id="parts"></tbody></table></div>
+<small>The body and ends can use two scales on the same image. The projected mirror region is a hypothesis. Its selection does not establish that a mirror is visible.</small>
+</article>
+<article><div class="eyebrow">24 new synthetic vehicles · 576 views · 842 eligible points</div>
+<h2>Where do the mirrors project?</h2>
+<div class="row"><select id="condition" aria-label="Observation"><option value="1">Both mirrors removed</option><option value="2">Removed plus a vertical gap</option><option value="0">Full silhouette</option></select>
+<select id="method" aria-label="Method"><option value="3">V10 adaptive</option><option value="2">V10 fine</option><option value="1">V10 coarse</option><option value="0">V9</option></select>
+<select id="filter" aria-label="Result filter"><option value="all">All views</option><option value="miss">At least one miss</option><option value="gain">Corrected a V9 miss</option><option value="hit">All eligible points hit</option></select></div>
+<div id="result" class="big"></div>
+<div class="row"><span id="stamp" class="tag"></span><div><button id="prev">Previous</button> <button id="next">Next</button></div></div>
+<input type="range" id="seek" value="0" min="0" aria-label="View">
+<div class="pair"><figure><canvas width="448" height="448" id="full"></canvas><figcaption>Reference · original mirrors</figcaption></figure><figure><canvas width="448" height="448" id="hidden"></canvas><figcaption>Model input · inferred locations</figcaption></figure></div>
+<div class="row"><span class="tag" style="color:#136c60">● Original visible centroid</span><span class="tag" style="color:#ad4306">✕ Predicted position</span></div><p id="detail"></p>
+<small>Each axis is normalized by the original silhouette box. The hit threshold is 0.10 Euclidean error. Only sides with at least six visible pixels in the original rendering are scored. Orange markers and error lines are drawn after inference. Summary scores refer to all eligible points before filtering.</small></article>
+<footer class="muted">Open Images annotations by Google and contributors, CC BY 4.0. Original photographs are excluded. See TEST_RESULTS.md for methods and limitations.</footer>
+<script>
+const data=___DATA___,$=id=>document.getElementById(id),pct=x=>(100*x).toFixed(2)+'%',f=x=>(+x).toFixed(2),cells=items=>items.map(x=>'<td>'+x+'</td>').join('')
+function table(){
+ let g=$('group').value,rs=data.metrics.filter(a=>a.group===g)
+ $('body').innerHTML=rs.map(r=>'<tr class="'+(r.method==='v10_adaptive'?'accent':r.method==='v9_adaptive'?'base':'')+'">'+cells([r.method.replace('_',' ').replace('v','V'),r.correct+'/'+r.n,pct(r.accuracy),pct(r.bus),pct(r.van),f(r.mean_ms),f(r.p95_ms),f(r.cpu_ms)])+'</tr>').join('')
+ $('parts').innerHTML=data.rout.filter(a=>a.group===g&&a.method==='v10_adaptive').map(r=>'<tr>'+cells([r.role.replace('_',' '),r.accepted,r.rejected,r.not_reached,r[6],r[12],r[18]])+'</tr>').join('')
+ $('headline').textContent=rs.filter(r=>r.method.endsWith('adaptive')).map(r=>r.method.split('_')[0].toUpperCase()+'   '+pct(r.accuracy)+' at '+f(r.mean_ms)+' ms').join('    /    ')
+}
+let list=[],idx=0,seq=0,c,k
+function render(j){
+ let id=++seq
+ if(!list.length){$('stamp').textContent='No matching views';$('detail').textContent='';for(let key of ['full','hidden'])$(key).getContext('2d').clearRect(0,0,448,448);return}
+ idx=(j+list.length)%list.length;$('seek').value=idx
+ let s=list[idx]
+ $('stamp').textContent=(idx+1)+' / '+list.length+'   ·   '+['Urban bus','Van','Coach'][(s.seed-1086000)%3]+' '+s.seed+'   ·   View '+(s.view+1)
+ $('detail').textContent='Azimuth '+f(s.a)+'°   ·   Elevation '+f(s.e)+'°   ·   Distance ratio '+f(s.q)+'   ·   '+(s.points.map(p=>(p.side>0?'+Y':'−Y')+' error '+p.pred[c][k][2].toFixed(3)).join('   ·   ')||'No eligible reference point')
+ for(let key of ['full','hidden']){
+ let img=new Image(),ctx=$(key).getContext('2d')
+ img.onload=()=>{if(id!==seq)return;ctx.setTransform(2,0,0,2,0,0);ctx.drawImage(img,0,0);let v=ctx.getImageData(0,0,448,448),b=v.data
+ for(let n=0;n<b.length;n+=4){let t=b[n]/255;b[n]=17+t*210;b[n+1]=43+t*192;b[n+2]=61+t*180}ctx.putImageData(v,0,0)
+ for(const p of s.points){
+ let [x,y]=p.truth,[a,b]=p.pred[c][k];ctx.beginPath();ctx.arc(x,y,3.3,0,2*Math.PI);ctx.fillStyle='#16be9e';ctx.fill();ctx.strokeStyle='#064541';ctx.lineWidth=1;ctx.stroke()
+ if(key==='hidden'){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(a,b);ctx.strokeStyle='#ed6719';ctx.stroke();ctx.beginPath();ctx.moveTo(a-4,b-4);ctx.lineTo(a+4,b+4);ctx.moveTo(a-4,b+4);ctx.lineTo(a+4,b-4);ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke();ctx.strokeStyle='#ed5e0c';ctx.lineWidth=1.8;ctx.stroke()}}}
+ img.src=s.images[key==='full'?0:c]
+ }}
+function filter(){
+ c=+$('condition').value;k=+$('method').value
+ let mode=['v9','coarse','fine','adaptive'][k],condition=['full','removed','gap'][c],r=data.geo.find(r=>r.group==='unseen'&&r.condition===condition&&r.method===mode)
+ $('result').textContent=r.hits+' / '+r.eligible+' hits   ·   '+pct(r.hit_rate)+'   ·   Median error '+Number(r.median).toFixed(3)
+ let type=$('filter').value
+ list=data.shots.filter(s=>type==='all'||(type==='hit'?s.points.length&&s.points.every(p=>p.pred[c][k][2]<=.1):type==='gain'?s.points.some(p=>p.pred[c][0][2]>.1&&p.pred[c][k][2]<=.1):s.points.some(p=>p.pred[c][k][2]>.1)))
+ $('seek').max=Math.max(0,list.length-1);render(0)}
+$('group').onchange=table;for(let i of ['condition','method','filter'])$(i).onchange=filter;$('prev').onclick=()=>render(idx-1);$('next').onclick=()=>render(idx+1);$('seek').oninput=e=>render(+e.target.value);table();filter()
+</script></html>
