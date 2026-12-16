@@ -1,0 +1,80 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixel membership · V14</title>
+<style>
+*{box-sizing:border-box}body{background:#101a24;color:#ecf3f7;font:16px/1.5 system-ui,sans-serif;margin:0}main{max-width:1250px;margin:auto;padding:clamp(14px,3vw,48px)}
+header,nav,.bar,.stats{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:space-between}
+small,label,.bar,.stats span{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:#98afbf}
+small,em{color:#70dec8;font-style:normal}h1{font-size:clamp(30px,4vw,53px);letter-spacing:-.045em;line-height:1.1;margin:14px 0}
+p{margin:8px 0 18px;color:#c2d0da}nav{justify-content:start;padding:14px 0;border-block:1px solid #304659}
+select{margin-left:10px;max-width:100%;background:#1d2e3f;color:#f5f8fa;border:1px solid #43566a;border-radius:7px;font:500 16px system-ui;padding:10px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:22px 0}
+.bar{gap:6px;margin-bottom:10px}canvas{display:block;width:100%;border-radius:7px;cursor:crosshair;outline-offset:4px;image-rendering:pixelated}
+.stats{background:#1b2a38;border-radius:9px;padding:18px 25px;justify-content:space-around;text-align:center}b{display:block;font-size:23px;font-weight:550;font-variant-numeric:tabular-nums}
+article{border-left:3px solid #70dec8;padding:2px 14px;margin-top:22px}article p{margin:4px 0}footer{font-size:13px;color:#a6b7c6;margin-top:20px}
+@media(max-width:760px){.grid{grid-template-columns:1fr 1fr}.grid section:last-child{grid-column:1/-1;width:80%;margin:auto}.stats{padding:12px;gap:10px}.stats div{width:46%}select{margin-left:0;display:block}nav{gap:8px}.bar{font-size:10px}.bar em{display:none}}
+</style>
+<main>
+<header><small>Conditional response &nbsp; / &nbsp; V14</small><small>Simulation &nbsp; · &nbsp; 320 × 224</small></header>
+<h1>Which pixels belong together?</h1>
+<p>Pick any pixel in any panel. Switch methods to compare its group at the same coordinates.</p>
+<nav><label>Scene <select id="scene">
+<option value="coplanar">01 &nbsp; Two coplanar panels</option><option value="query">02 &nbsp; New viewpoint</option><option value="changed">03 &nbsp; New occluder</option><option value="hidden_edge">04 &nbsp; Hidden edges A</option><option value="twin">05 &nbsp; Hidden edges B</option><option value="normal">06 &nbsp; Layered polygons</option><option value="colour">07 &nbsp; Colour contrast</option>
+</select></label>
+<label>Method <select id="method"></select></label></nav>
+<div class="grid">
+<section><div class="bar">RGB input <em id="mode"></em></div><canvas id="photo" tabindex="0" aria-label="RGB image. Move selection with the arrow keys."></canvas></section>
+<section><div class="bar">Partition <em>Grey = unassigned</em></div><canvas id="partition" tabindex="0" aria-label="Region assignments"></canvas></section>
+<section><div class="bar">Selected set <em id="label"></em></div><canvas id="set" tabindex="0" aria-label="Pixels sharing the selected identifier"></canvas></section>
+</div>
+<div class="stats">
+<div><span>Pixel (x, y)</span><b id="pixel"></b></div><div><span>Set size</span><b id="size"></b></div>
+<div><span>Groups</span><b id="count"></b></div><div><span>Assigned area</span><b id="coverage"></b></div></div>
+<article><em id="info"></em><p id="note"></p></article>
+<footer>Seed 31000 · The first view uses eight observations during mapping. A query supplies one RGB image to the stored map. Appearance uses only the displayed image. Truth comes from the simulator for inspection. IDs are local to each partition. Unassigned pixels have no shared ID.</footer>
+</main>
+<script>
+const db=__PAYLOAD__;
+const $=id=>document.getElementById(id),scene=$('scene'),method=$('method'),w=320,h=224;
+const notes={
+Plane:'One group shares a plane response. On the first scene, the two upper panels can share a plane even though they are physically separate.',
+Region:'Split plane support into spatial islands and retain broad background support across occlusion. Compare the Plane and Region views.',
+Appearance:'A single-image graph algorithm groups neighbouring colours and textures. No geometry or stored observation is used.',
+Raw:'Each pixel votes only when one plane explains its observed motion with a sufficient margin. No local filling is applied.',
+Verified:'Reproject the remembered regions from an estimated camera pose and reject local colour conflicts. Grey areas need more evidence.',
+Projected:'Reproject the remembered regions without checking their appearance. The new occluder can inherit an old label.',
+Change:'Group connected disagreements with the projected image. A disagreement could be a new object, lighting change or alignment error.',
+Forced:'Extend nearby labels into gaps. This can cover the new occluder with old IDs. These extensions are guesses.',
+Truth:'Visible panel IDs from the renderer. These are withheld from the estimator.'};
+const palette=[[75,194,175],[255,181,99],[128,157,248],[229,115,153],[200,207,104],[164,123,218],[119,202,230],[252,132,86],[205,216,232],[157,185,117]];
+let x=78,y=62,rgb,ids,ticket=0;
+const canvases=['photo','partition','set'].map(k=>$(k));
+canvases.forEach(c=>{c.width=w;c.height=h;
+c.onclick=e=>{const b=c.getBoundingClientRect();pick(Math.floor((e.clientX-b.left)*w/b.width),Math.floor((e.clientY-b.top)*h/b.height))};
+c.onkeydown=e=>{let d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(d){e.preventDefault();pick(x+d[0],y+d[1])}}});
+function pick(a,b){x=Math.min(w-1,Math.max(0,a));y=Math.min(h-1,Math.max(0,b));if(ids)draw()}
+async function decode(src){let img=new Image();img.src=src;await img.decode();let c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.drawImage(img,0,0);return g.getImageData(0,0,w,h).data}
+function draw(){
+ const chosen=ids[4*(y*w+x)],classes=new Set();let size=0,total=0;
+ let outputs=canvases.map(()=>new ImageData(w,h));outputs[0].data.set(rgb);
+ for(let i=0;i<ids.length;i+=4){
+ const k=ids[i],selected=k>0&&k===chosen;
+ if(k){classes.add(k);total++} if(selected)size++;
+ const col=k?palette[(k-1)%palette.length]:[63,72,84];
+ for(let j=0;j<3;j++){outputs[1].data[i+j]=col[j];outputs[2].data[i+j]=selected?rgb[i+j]*.48+[110,236,203][j]*.52:rgb[i+j]*.19}
+ outputs[1].data[i+3]=outputs[2].data[i+3]=255}
+ canvases.forEach((c,i)=>{const g=c.getContext('2d');g.putImageData(outputs[i],0,0);g.beginPath();g.arc(x+.5,y+.5,4,0,2*Math.PI);g.lineWidth=3;g.strokeStyle='#07151f';g.stroke();g.lineWidth=1.5;g.strokeStyle='white';g.stroke()});
+ $('label').textContent=chosen?'ID '+(chosen-1):'Unassigned';$('size').textContent=chosen?size.toLocaleString('en-US'):'Unknown';
+ $('pixel').textContent=x+', '+y;$('count').textContent=classes.size;$('coverage').textContent=(100*total/w/h).toFixed(1)+'%';
+}
+async function update(){
+ const id=++ticket,s=scene.value,m=method.value,d=db[s],data=await Promise.all([decode(d.image),decode(d.maps[m])]);if(ticket!==id)return;
+ [rgb,ids]=data;$('mode').textContent=['query','changed'].includes(s)?'Query':'Frame 0';
+ $('info').textContent=['hidden_edge','twin'].includes(s)?'Scenes 04 and 05 have identical first images and different underlying partitions.':s==='changed'?'Try Change, Verified and Forced at the centre of the new patch.':m+' membership';
+ $('note').textContent=notes[m];draw()
+}
+scene.onchange=()=>{const old=method.value;method.replaceChildren(...Object.keys(db[scene.value].maps).map(k=>new Option(k,k)));
+ if(['twin','hidden_edge'].includes(scene.value)&&db[scene.value].maps[old])method.value=old;
+ else [x,y]=scene.value==='changed'?[120,138]:scene.value==='query'?[42,57]:[78,62];update()};
+method.onchange=update;scene.onchange()
+</script></html>

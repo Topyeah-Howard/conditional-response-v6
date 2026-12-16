@@ -33,3 +33,19 @@ mask.png
 /v12/demo/
 /v*/training11.npz
 /v*/cache*.npz
+
+# Local example outputs and reviewer decisions
+/v13/prediction/
+/v13/aligned/
+/v14/mapped/
+/v14/seen/
+/v14/cold/
+/v15/present.npz
+/v15/forecast.npz
+/v16/session/
+/v16/continuation/
+/v17/example/
+/v17/longer/
+/v17/review/active.npz*
+/v17/review/decisions*.json
+/v17/review/local*.html

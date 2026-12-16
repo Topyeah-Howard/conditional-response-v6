@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V17 · Selective memory</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101a24;color:#edf6fa;font:16px/1.45 system-ui,sans-serif}main{max-width:1120px;margin:auto;padding:clamp(13px,3vw,34px)}
+header,nav,.bar,.facts{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+small,label,header,.bar{font:600 12px/1.5 ui-monospace,monospace;color:#adbed2;letter-spacing:.04em}header,em{color:#74e3cb;font-style:normal}
+h1{margin:8px 0;font-size:clamp(28px,4vw,44px);letter-spacing:-.04em;line-height:1.16}p{margin:8px 0 14px;color:#bdd0dd}
+nav{border-block:1px solid #314359;padding:12px 0;margin-bottom:12px}select,button{font:500 15px system-ui;color:inherit;background:#1a2b3d;border-radius:6px;border:1px solid #34475d;padding:8px;cursor:pointer;max-width:100%}
+input{vertical-align:middle;accent-color:#74e3cb;width:146px}button:hover{border-color:#adc7de}button:focus-visible{outline:2px solid white}
+#grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:15px 0}#grid button{text-align:left;min-width:0;overflow:hidden;padding:9px 12px}#grid button[aria-pressed=true]{outline:2px solid white;outline-offset:1px}
+#grid b{display:block;font-size:20px;font-variant-numeric:tabular-nums}#grid span{font-size:13px}#grid .acted{background:#14443e;border-color:#55cfb8}#grid .acted span{color:#87f0da}
+#grid .wait{background:#423427;border-color:#dba75b}#grid .wait span{color:#ffcc83}#grid .hidden{background:#141e29;color:#8599ae}#grid .off{background:#29283c;color:#b8aeeb}
+#grid small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}.facts{background:#1b2c3c;padding:14px 18px;border-radius:8px}.facts b{display:block;font-size:19px}
+#timeline{display:grid;gap:4px;grid-template-columns:repeat(12,1fr);margin:10px 0}
+#timeline button{padding:6px 0;border-bottom-width:4px}#timeline button.pick{border-bottom-color:#74e3cb}#timeline button.write{background:#17574e}#timeline button.now{outline:1px solid #fff}
+footer{font-size:13px;color:#a7bcca}strong{color:#ffc679}@media(max-width:760px){#grid{grid-template-columns:repeat(3,1fr);gap:5px}#grid button{padding:7px}#grid b{font-size:16px}#grid span{font-size:11px}select{display:block}.facts div{width:45%}#timeline button{font-size:12px}.bar{font-size:11px}}
+</style><main>
+<header><span>CONDITIONAL RESPONSE / V17</span><span>SCENE 9300 · SIMULATED</span></header>
+<h1>Which memories can change?</h1>
+<p>Select a region and follow its stored response across 12 rounds. Switch policies at the same round to compare decisions.</p>
+<nav><label>Condition <select id="case"><option value="standard">Brief disruption</option><option value="stress">Three-round disruption</option><option value="extended">Six-round disruption</option></select></label>
+<label>Policy <select id="policy"><option value="three">Priority · 3 checks</option><option value="one">Priority · 1 check</option><option value="full">Check all available</option><option value="round">Oldest first · 3</option><option value="immediate">Write immediately · 3</option><option value="four_checks">Four confirmations · 3</option><option value="spaced">Spaced visits · 3</option><option value="focus_off">Exclude changes · 3</option><option value="refocus">Refocus in round 7 · 3</option><option value="frozen">Zero budget</option></select></label>
+<label><span id="round"></span> <input type="range" min="1" max="12" value="2" id="step"></label></nav>
+<div class="bar"><span id="status"></span><span><em>■ Reviewed</em> &nbsp; <strong>■ Pending</strong> &nbsp; ■ Other</span></div>
+<div id="grid"></div><div class="facts" id="facts"></div><div id="timeline"></div>
+<p id="note"></p><footer>Tiles represent registered regions. Values are inverse-depth response estimates. Category names and final targets come from the simulator for evaluation. A line under a round marks a fine check of the selected region. A filled green round marks a rewrite. The focus interventions use evaluator labels to exclude the known change sites deliberately.</footer>
+</main>
+<script>
+const db=__DATA__, $=k=>document.getElementById(k),role={change:'Change',error:'Prior error',flash:'Transient',stable:'Stable',unseen:'Unseen'};
+let focus=db.standard.labels.indexOf('change');
+function draw(){
+ let key=$('case').value,policy=$('policy').value,d=db[key],seq=d.traces[policy],i=+$('step').value-1,r=seq[i];
+ $('round').textContent='Round '+(i+1)+' / 12';
+ $('status').textContent=r.look.filter(Boolean).length+' checks this round · '+r.generation.reduce((a,b)=>a+b,0)+' rewrites so far';
+ $('grid').replaceChildren(...d.labels.map((l,k)=>{
+ let b=document.createElement('button'),state=!r.focus[k]?'Excluded':r.event[k];
+ b.setAttribute('aria-pressed',k===focus);b.className=state==='missing'?'hidden':!r.focus[k]?'off':r.votes[k]?'wait':r.look[k]?'acted':'';
+ b.innerHTML='<small>'+String(k+1).padStart(2,'0')+' · '+role[l]+'</small><b>'+r.recall[k].toFixed(2)+'</b><span>'+(r.votes[k]&&!r.look[k]?state+' · held':state)+'</span>';b.onclick=()=>{focus=k;draw()};return b}));
+ $('facts').replaceChildren(...[['Region',focus+1],['Initial',d.start[focus].toFixed(2)],['Stored',r.recall[focus].toFixed(2)],['Final target',d.truth[focus].toFixed(2)],['Pending checks',r.votes[focus]],['Rewrites',r.generation[focus]]].map(([label,val])=>{let el=document.createElement('div');el.innerHTML='<small>'+label+'</small><b>'+val+'</b>';return el}));
+ $('timeline').replaceChildren(...seq.map((row,j)=>{let b=document.createElement('button');b.textContent=j+1;b.title=row.event[focus];b.className=(row.look[focus]?'pick ':'')+(['revised','superseded'].includes(row.event[focus])?'write ':'')+(i===j?'now':'');b.onclick=()=>{$('step').value=j+1;draw()};return b}));
+ $('note').textContent=!r.focus[focus]?'This region was excluded. Its old response and pending evidence are preserved.':({pending:'A discrepancy received attention. The active response is unchanged until another qualifying observation supports the candidate.',unattended:'No fine check for this region. Screening alone cannot change it.',missing:'No sensor reading. A prediction cannot confirm a change.',revised:'New evidence corrected a provisional estimate.',superseded:'New evidence replaced a previously corroborated estimate.',stable:'The check supports the active response.',confirmed:'A second measurement strengthened an initial estimate.'}[r.event[focus]]||r.event[focus]);
+}
+for(let k of ['case','policy','step'])$(k).oninput=draw;draw()
+</script></html>

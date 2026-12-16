@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V16 · Observation and expectation</title>
+<style>
+*{box-sizing:border-box}body{background:#101a24;color:#ecf4fb;font:16px/1.45 system-ui,sans-serif;margin:0}
+main{max-width:1160px;margin:auto;padding:clamp(15px,3vw,40px)}
+header,.bar,nav,.numbers,.audit{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+label,small,header,code,.bar{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.04em;color:#a2bbce}
+header,em{color:#71e1c9;font-style:normal}
+h1{font-size:clamp(28px,4vw,49px);line-height:1.15;letter-spacing:-.04em;margin:10px 0}p{color:#c1d3e0;margin:8px 0 18px}
+nav{gap:8px;margin:16px 0 21px}button{border-radius:7px;flex:1 1 110px;background:#1c2b3a;padding:12px;border:1px solid #385269;color:inherit;font:550 15px system-ui;cursor:pointer}
+button small{display:block}button[aria-pressed=true]{border-color:#71e1c9;background:#163d41}button:hover{background:#29465b}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}canvas{display:block;width:100%;image-rendering:pixelated;border-radius:7px;cursor:crosshair;margin-top:6px}
+.numbers{margin:18px 0;padding:14px 22px;border-radius:8px;background:#1b2c3b}
+.numbers b{display:block;font-size:22px;font-weight:550}strong{color:#ffbf83}
+.audit{border-block:1px solid #385269;padding:16px 0}.audit em{font-weight:600}
+footer{font-size:13px;color:#91acbf}input{accent-color:#70dfc5}
+@media(max-width:720px){.grid{grid-template-columns:1fr 1fr}.grid section:last-child{grid-column:1/-1;width:70%;margin:auto}.numbers div{width:44%}.bar{font-size:11px}.bar em{display:none}}
+</style>
+<main><header>CONDITIONAL RESPONSE / V16 <span>CAMERA 5100 · SIMULATION</span></header>
+<h1>What can change memory?</h1>
+<p>Five measured frames initialise the window. Step through the next five events. Only measured pixels can supply a training target.</p>
+<nav id="events"></nav>
+<div class="grid">
+<section><div class="bar">01 &nbsp; Expectation <em id="branch"></em></div><canvas></canvas></section>
+<section><div class="bar" id="source">02 &nbsp; Sensor</div><canvas></canvas></section>
+<section><div class="bar">03 &nbsp; Evidence <em>Current frame</em></div><canvas></canvas></section>
+</div>
+<div class="bar" style="margin-top:10px"><label><input id="reveal" type="checkbox"> Reveal simulator truth in panel 02</label><span><em>■ Eligible</em> &nbsp; <strong>■ Measured only</strong> &nbsp; ■ Missing</span></div>
+<div class="numbers">
+<div><small>MEASURED PIXELS</small><b id="measured"></b></div><div><small>ELIGIBLE TARGETS</small><b id="eligible"></b></div>
+<div><small>GRADIENT STEPS</small><b id="steps"></b></div><div><small>PIXEL STATUS</small><b id="state"></b></div></div>
+<div class="audit"><code id="before"></code><code id="after"></code><em id="verdict"></em></div>
+<p id="note"></p>
+<footer>The two short hashes identify the full state before and after the readout. Click any pixel to inspect its evidence. The simulator holds back the truth for scoring. Revealing it only changes this display. Eligibility does not guarantee selection in a training batch.</footer>
+</main>
+<script>
+const rows=__PAYLOAD__, $=k=>document.getElementById(k), bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+let step=2,x=35,y=24;
+let buttons=rows.map((r,i)=>{let b=document.createElement('button');b.innerHTML='<small>'+r.t.toFixed(3)+' s · '+r.frame+'</small>'+['Partial','Full','Dropout','Partial','Restored'][i];b.onclick=()=>{step=i;$('reveal').checked=false;draw()};$('events').append(b);return b});
+const canvases=Array.from(document.querySelectorAll('canvas'));canvases.forEach(c=>{c.width=72;c.height=48;c.onclick=e=>{let b=c.getBoundingClientRect();x=Math.min(71,Math.floor((e.clientX-b.left)*72/b.width));y=Math.min(47,Math.floor((e.clientY-b.top)*48/b.height));draw()}})
+function draw(){
+ let r=rows[step],truth=$('reveal').checked,a=bytes(r.forecast),b=bytes(truth?r.hidden_truth:r.sensor),v=bytes(r.valid),p=bytes(r.prior);
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===step));
+ canvases.forEach((c,j)=>{let g=c.getContext('2d'),img=g.createImageData(72,48);
+ for(let k=0;k<3456;k++){let unknown=((k%72+Math.floor(k/72))%6<2)?[54,71,89]:[36,52,69];
+ let col=j===0?a.subarray(3*k,3*k+3):j===1?(truth||v[k]?b.subarray(3*k,3*k+3):unknown):(!v[k]?unknown:p[k]?[65,179,158]:[245,172,108]);
+ img.data.set(col,k*4);img.data[4*k+3]=255}g.putImageData(img,0,0);g.beginPath();g.arc(x+.5,y+.5,1.6,0,Math.PI*2);g.strokeStyle='#05101f';g.lineWidth=1;g.stroke();g.strokeStyle='#fff';g.lineWidth=.46;g.stroke()});
+ $('source').textContent=truth?'02  Evaluation only':'02  Sensor';$('branch').textContent=r.active?'Online':'Reference';
+ for(let k of ['measured','eligible','steps'])$(k).textContent=r[k].toLocaleString('en-US');
+ let k=y*72+x;$('state').textContent=!v[k]?'Missing':p[k]?'Eligible':'Measured only';
+ $('before').textContent='BEFORE  '+r.before.slice(0,14);$('after').textContent='AFTER  '+r.after.slice(0,14);
+ $('verdict').textContent=r.before===r.after?'State unchanged':'State updated';
+ $('note').textContent=!r.measured?'The sensor returned no data. The predicted frame stays outside the observation window. The network, optimiser and measured history remain unchanged.':r.measured<3456?'The striped area has no sensor data. It supplies no target. Shared weights can still change future predictions there.':'The sensor has returned a full frame. Only pixels with enough source samples qualify for correction.'
+}
+$('reveal').onchange=draw;draw()
+</script></html>

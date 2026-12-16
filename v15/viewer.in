@@ -1,0 +1,72 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V15 · Signal memory</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101a24;color:#eef6fc;font:16px/1.45 system-ui,sans-serif}
+main{max-width:1190px;margin:auto;padding:clamp(14px,3vw,36px)}
+h1{letter-spacing:-.045em;font-size:clamp(28px,4vw,48px);margin:4px 0 12px;line-height:1.16}
+small,label,.caption,header,footer{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.045em;color:#a8c1d4}
+header,nav,.line{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+header,em{color:#7ae1cb;font-style:normal}nav{border-block:1px solid #304659;padding:14px 0}
+select{background:#192f42;border:1px solid #456276;border-radius:6px;padding:8px 12px;color:#eef6fc;font-size:15px;max-width:100%}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.caption{margin:14px 0 6px;text-transform:uppercase}
+canvas{width:100%;display:block;image-rendering:pixelated;border-radius:5px;cursor:crosshair;aspect-ratio:1.5}
+.inspector{margin-top:16px;background:#1c2c3b;padding:18px;border-radius:9px}
+#bars{display:grid;grid-template-columns:repeat(13,1fr);gap:6px;height:78px;align-items:end;margin-top:8px}
+#bars span{display:block;text-align:center;font:12px monospace;color:#bbcfda}
+i{display:block;margin-bottom:4px;border-radius:4px 4px 0 0;background:#73dac5}
+p{margin:8px 0;color:#c4d5de;font-size:14px}footer{margin:16px 0;font-weight:400}input{max-width:100%;accent-color:#79dbc7;vertical-align:middle}strong{color:#ffb178}
+@media(max-width:720px){.grid{grid-template-columns:repeat(2,1fr);gap:8px}.caption{font-size:10px}select{display:block}.inspector{padding:12px}#bars{gap:3px}}
+</style>
+<main><header><span>CONDITIONAL RESPONSE &nbsp; / &nbsp; V15</span><span>72 × 48 &nbsp; / &nbsp; SIMULATION</span></header>
+<h1>From observation to prediction</h1>
+<nav><label>Scene <select id="scenario"><option value="standard">New scene</option><option value="vertical">Vertical motion</option><option value="shape">Unseen shapes</option><option value="far">Long forecast</option><option value="interpolate">Intermediate view</option><option value="coplanar">Shared plane</option><option value="close">Similar depths</option><option value="shift">Shifted depth range</option></select></label>
+<label>Method <select id="method"><option value="decoder">Causal attention</option><option value="mean">Fixed causal mean</option><option value="geometry">Analytic geometry</option></select></label>
+<label>Observation <input id="step" aria-label="Observation" type="range" min="0" max="4" value="4"></label></nav>
+<div class="grid">
+<section><div class="caption">Input &nbsp; <em id="at"></em></div><canvas id="input"></canvas></section>
+<section><div class="caption">Prediction &nbsp; <em id="future"></em></div><canvas id="prediction"></canvas></section>
+<section><div class="caption">Withheld view · Truth</div><canvas id="truth"></canvas></section>
+<section><div class="caption">Predicted groups</div><canvas id="groups"></canvas></section>
+<section><div class="caption">True groups</div><canvas id="target"></canvas></section>
+<section><div class="caption">RGB error · <strong>Unseen in orange</strong></div><canvas id="errors"></canvas></section>
+</div>
+<div class="inspector">
+<div class="line"><b id="pixel"></b><em id="status"></em><span id="stats"></span></div>
+<div id="bars"></div>
+<p>Click a pixel in the predicted view or any target map. Bars show the blend weights for 13 inverse-depth candidates at that location. The circle in the input follows the estimated response. The slider inspects the five inputs used in a fixed prediction.</p>
+</div>
+<footer>Scene 2000 · Initialisation 71 · Weights are rounded for display. Group colours are local IDs. The true groups and visibility flags only enter evaluation. Unseen includes newly exposed surfaces and areas beyond previous image edges.</footer>
+</main>
+<script>
+const data=__DATA__;
+const $=k=>document.getElementById(k),w=72,h=48,n=w*h;
+const palette=[[70,193,169],[249,170,91],[117,155,247],[228,106,148],[211,211,107],[178,148,218],[140,213,230],[245,132,92]];
+let x=36,y=24;
+for(let c of document.querySelectorAll('canvas')){
+ c.width=w;c.height=h;c.setAttribute('aria-label',c.previousElementSibling.textContent);
+ if(c.id==='input'){c.style.cursor='default';continue}
+ c.onclick=e=>{let b=c.getBoundingClientRect();x=Math.min(71,Math.max(0,Math.floor((e.clientX-b.left)*w/b.width)));y=Math.min(47,Math.max(0,Math.floor((e.clientY-b.top)*h/b.height)));draw()}}
+function bytes(a){return Uint8Array.from(atob(a),c=>c.charCodeAt(0))}
+function paint(id,fn,u=x,v=y){
+ let g=$(id).getContext('2d'),out=g.createImageData(w,h);
+ for(let i=0;i<n;i++){let color=fn(i);out.data.set(color,i*4);out.data[i*4+3]=255}
+ g.putImageData(out,0,0);g.beginPath();g.arc(u+.5,v+.5,1.8,0,Math.PI*2);g.lineWidth=.95;g.strokeStyle='#041722';g.stroke();g.lineWidth=.49;g.strokeStyle='#fff';g.stroke()
+}
+function draw(){
+ let s=data[$('scenario').value],m=s.methods[$('method').value],step=+$('step').value,idx=y*w+x;
+ let f=bytes(s.rgb),q=bytes(m.rgb),labels=bytes(m.groups),truth=bytes(s.truth),mask=bytes(s.hidden),weights=bytes(m.p).slice(idx*13,idx*13+13);
+ let rgb=(a,i)=>a.subarray(3*i,3*i+3);
+ let response=weights.reduce((t,z,k)=>t+z*(k+1),0)/Math.max(1,weights.reduce((a,b)=>a+b,0)),shift=(s.t[5]-s.t[step])*response;
+ paint('input',i=>rgb(f,i+n*step),x+s.v[0]*shift,y+s.v[1]*shift);
+ paint('truth',i=>rgb(f,i+5*n));paint('prediction',i=>rgb(q,i));
+ paint('groups',i=>palette[labels[i]%palette.length]);paint('target',i=>palette[truth[i]%palette.length]);
+ paint('errors',i=>{let e=rgb(q,i).reduce((z,v,k)=>z+Math.abs(v-f[3*(5*n+i)+k])/3,0);return mask[i]?[255,162,62]:[14+3*e,28+6*e,43+7*e]});
+ $('at').textContent=(step+1)+'/5 · '+s.t[step].toFixed(3)+' s';$('future').textContent=s.t[5].toFixed(3)+' s';
+ $('pixel').textContent='Pixel ('+x+', '+y+') · Response '+response.toFixed(2);
+ $('status').textContent=mask[idx]?'Unseen at prior samples':'Previously visible';
+ $('stats').textContent='Image MAE '+m.error.toFixed(2)+' · Group IoU '+(m.iou*100).toFixed(1)+'%';
+ $('bars').replaceChildren(...Array.from(weights,(v,i)=>{let col=document.createElement('span'),bar=document.createElement('i');bar.style.height=(1+v/255*56)+'px';col.title=(v/255*100).toFixed(1)+'%';col.append(bar,''+(i+1));return col}))
+}
+for(let k of ['scenario','method','step'])$(k).oninput=draw;draw()
+</script></html>

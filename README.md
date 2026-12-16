@@ -1,10 +1,12 @@
-# Conditional response perception · V12
+# Conditional response perception · V6–V17
 
 V12 divides each image into 256 tiles and spends extra computation on uncertain boundaries and regions that have changed. On **540 Open Images photographs**, refining 64 tiles instead of all 256 cut mean segmentation time by **46.3%**. Foreground overlap stayed nearly identical, while full refinement produced slightly sharper boundaries.
 
 [Full V12 test report](v12/TEST_RESULTS.md) · [Code and model weights](v12/) · [Offline attention viewer](v12/attention.html) · [Experiment history](EXPERIMENTS.md)
 
-## Foreground segmentation on real photographs
+**New in V13–V17.** How can an observer use motion to group pixels, predict a new view and decide whether to change a memory? The [simulation results](#from-camera-motion-to-selective-memory) follow the V12 photo benchmarks. Start with the [reproduction guide](docs/REPRODUCING.md) or the [research notes on evidence and conflicting memories](docs/MEMORY.md).
+
+## V12 foreground segmentation on real photographs
 
 The test covers 300 bus and van photos, 160 photos from eight other training categories and 80 photos from four held-out categories. Mask IoU measures overlap with the annotated foreground. Boundary F1 measures how closely the predicted outline follows the annotated edge.
 
@@ -67,6 +69,32 @@ python predict.py before.png before.png before.png before.png before.png after.p
 
 In the output overlays, amber marks newly refined tiles and cyan traces the dominant foreground. The optional union mask is saved separately. See the [V12 guide](v12/README.md) for training and benchmark reproduction.
 
+## From camera motion to selective memory
+
+V13–V17 use controlled simulations. Each directory is a standalone experiment. An IoU for several simulated panels and the foreground IoU for a photograph answer different questions.
+
+| Experiment | What the test established | Evidence |
+|---|---|---|
+| [V13 · Spatial structure](v13/) | Recovered the depth order of 99.64% of accepted cross-panel pairs. Only 63.17% of initial corners were accepted. | [Report](v13/TEST_RESULTS.md) · [Viewer](v13/space.html) |
+| [V14 · Pixel groups](v14/) | With a stored map, one new image reached 85.26% matched IoU at 74.11% coverage. Forcing all pixels into known groups hid a new occluder. | [Report](v14/TEST_RESULTS.md) · [Inspector](v14/groups.html) |
+| [V15 · Temporal decoder](v15/) | Learning from RGB improved forecast MAE from 9.45 to 8.23 over the geometric baseline. A fixed averaging control reached 8.21. | [Report](v15/TEST_RESULTS.md) · [Inspector](v15/signals.html) |
+| [V16 · Online correction](v16/) | All 36 full sensor blackouts left the learned state and measured history unchanged. Guarded selection preserved old performance by keeping a reference model. | [Report](v16/TEST_RESULTS.md) · [Replay](v16/evidence.html) |
+| [V17 · Selective memory](v17/) | Three checks per active round recovered 128 persistent changes and corrected 96 provisional errors in the standard test. Longer disturbances could still cause false writes. | [Report](v17/TEST_RESULTS.md) · [Replay](v17/attention.html) |
+| [V17 · Context](v17/context/) | A learned relation filtered local drift but also deferred genuine independent movement. A second viewing direction resolved the constructed ambiguity. | [Report](v17/context/TEST_RESULTS.md) · [Data](v17/context/results/summary.csv) |
+| [V17 · Training review](v17/review/) | A simulated review policy retained eight exceptions as cases and excluded 16 faults. Rebuilding after withdrawal reproduced the clean model hash. | [Report](v17/review/TEST_RESULTS.md) · [Review page](v17/review/review.html) |
+
+### Try a memory experiment
+
+Open [the V17 replay](v17/attention.html) locally after cloning. Pick a region marked **Change**. Compare **Exclude changes** and **Refocus in round 7**. Until the region receives attention, the stored response stays fixed. To run the spaced-check experiment from the repository root with Python 3.12, use
+
+```bash
+python -m pip install -r v17/requirements.txt
+cd v17
+python run.py --case stress --policy spaced --out example
+```
+
+Inspect `example/history.csv` for the fine checks, pending evidence and actual rewrites. Use a fresh output folder on each run. The [experiment log](EXPERIMENTS.md) links the methods, failure cases and follow-up tests.
+
 ## Earlier experiments
 
 | Version | Question | Results |
@@ -80,7 +108,7 @@ In the output overlays, amber marks newly refined tiles and cyan traces the domi
 
 > **Correction.** The original V9 and V10 synthetic mirror removal sometimes left indicator lights visible. Use the [V11 replay](v11/results/legacy_audit.csv) for corrected historical scores. Photo classification is unaffected.
 
-To check V6 through V12 offline, install the root `requirements.txt` and run `python verify_versions.py` from the repository root. Use a separate copy for retraining because the experiment scripts can replace results.
+To check every version offline, install the root `requirements.txt` and run `python verify_versions.py` from the repository root. For V13–V17 and both supplements, use `python verify_versions.py --recent` after installing `v14/requirements.txt`. The [reproduction guide](docs/REPRODUCING.md) explains how to regenerate results in a separate copy.
 
 <details>
 <summary>Original V6 recognition benchmark and setup</summary>

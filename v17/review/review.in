@@ -1,0 +1,66 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V17 · Training review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101a24;color:#eef4fa;font:16px/1.45 system-ui,sans-serif}main{max-width:1090px;margin:auto;padding:clamp(14px,3vw,36px)}
+header,nav,.line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+small,header,label{font:600 12px/1.6 ui-monospace,monospace;color:#b1c4d5;letter-spacing:.035em}
+em,header{font-style:normal;color:#79e4cf}h1{font-size:clamp(27px,4vw,42px);margin:10px 0 4px;letter-spacing:-.04em}
+p{color:#bfd0df;margin:6px 0 15px}button,select,input{font:15px system-ui;background:#213447;border:1px solid #455a70;color:#eef4fa;border-radius:7px;max-width:100%;padding:10px 13px}
+input::placeholder{color:#a5b8c8}button,select{cursor:pointer}button:disabled{opacity:.45;cursor:auto}nav{padding:13px 0;border-block:1px solid #34495c}
+.grid{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;margin-top:17px}section{padding:21px;background:#192b3b;border-radius:11px;min-width:0}
+h2{margin:0 0 12px;font-size:20px}.meter{height:10px;background:#0f1b28;border-radius:4px;position:relative;margin:9px 0 18px}
+.meter:before{content:"";display:block;position:absolute;left:50%;top:-3px;width:1px;height:16px;background:#a4bccc}
+.meter i{position:absolute;display:block;height:100%;background:#79e4cf;border-radius:3px}
+label{display:block;margin-bottom:10px}label>*{display:block;margin:3px 0;width:100%}#export{background:#7ee2ca;color:#0e2c2e;font-weight:700}
+footer{font-size:14px;color:#aec3d4;margin-top:18px}code{overflow-wrap:anywhere}#explain{min-height:44px;font-size:14px}#pending{font-size:13px;overflow-wrap:anywhere}
+@media(max-width:750px){.grid{grid-template-columns:1fr}section{padding:15px}}
+</style>
+<main>
+<header><span>CONDITIONAL RESPONSE / V17</span><span>LOCAL REVIEW · SIMULATED DATA</span></header>
+<h1>What should this example teach?</h1>
+<p>Compare independent readings before choosing how a record can be used. Unreviewed records stay on hold.</p>
+<nav><div><button id="prev" aria-label="Previous">←</button> <select aria-label="Record" id="item"></select> <button id="next" aria-label="Next">→</button></div><span id="status"></span></nav>
+<div class="grid">
+<section><div class="line"><h2>Response evidence</h2><small id="session"></small></div>
+<div id="meters"></div><small>RESPONSE SHIFT &nbsp; −4 TO +4</small>
+<p id="hint"></p><p>Reverse readings are aligned to the forward sign convention. A direction-dependent conflict warrants inspection. The learned prediction can be wrong when a part moves independently.</p></section>
+<section><h2>Review decision</h2>
+<label>Reviewer<input id="reviewer" placeholder="Your name or initials"></label>
+<label>Use<select id="action"></select></label>
+<p id="explain"></p>
+<label>Reason<input id="reason" placeholder="Which observation supports this choice?"></label>
+<div class="line"><button id="stage">Stage decision</button><button id="clear">Undo staged</button></div>
+<p id="pending"></p>
+<button id="export" disabled>Export decisions</button>
+</section></div>
+<footer>Decisions remain in this page until exported. The page reads no simulator labels and does not modify a model. Apply the exported file locally with <code>python review.py --apply decisions.json</code>. Reopen the regenerated page before making more decisions.</footer></main>
+<script>
+const data=__PAYLOAD__,$=s=>document.getElementById(s),staged=new Map(),list=$('item');
+const titles={hold:'Hold for more evidence',record:'Keep as a case only',train:'Use in relation training',reject:'Exclude from use',revoke:'Withdraw prior approval'};
+const descriptions={hold:'The entry remains pending. It supplies no training signal.',record:'Keep the event in the case register without changing shared weights.',train:'Use the measured shift to adjust the shared relation network. This can affect other predictions.',reject:'Keep an audit entry and exclude this sample from active cases and training.',revoke:'Remove this entry from the active cases and rebuild the relation model without it.'};
+data.items.forEach(r=>list.add(new Option(r.id+' · '+r.source,r.id)));
+const current=()=>data.items[list.selectedIndex];
+function activate(){let r=current();$('explain').textContent=descriptions[$('action').value];$('stage').disabled=!$('reason').value.trim()||!$('reviewer').value.trim()||$('action').value===r.state}
+function draw(){
+ let r=current(),s=staged.get(r.id),v=r.values;
+ $('session').textContent=r.session;$('status').textContent='Current use · '+titles[r.state];
+ $('meters').replaceChildren();
+ for(let [name,k] of [['Measured forward','forward'],['Measured reverse','reverse'],['Network expectation','predicted']]){
+ let x=v[k],line=document.createElement('div'),val=document.createElement('em'),m=document.createElement('div'),i=document.createElement('i');
+ val.textContent=x==null?'Unavailable':(x>0?'+':'')+x.toFixed(3);line.className='line';line.append(name,val);m.className='meter';
+ if(x!=null){let size=Math.min(50,Math.abs(x)*12.5);i.style.left=(x<0?50-size:50)+'%';i.style.width=size+'%';if(k==='predicted')i.style.background='#f7b974';m.append(i)}
+ $('meters').append(line,m)}
+ $('hint').textContent=r.source==='prediction'?'Prediction only. Training and case approval are disabled.':v.reverse==null?'Missing the return observation.':'Forward / reverse difference '+Math.abs(v.forward-v.reverse).toFixed(3);
+ let keys=Object.keys(titles).filter(k=>(r.source==='measurement'||!['record','train'].includes(k))&&(k!=='revoke'||['train','record'].includes(r.state)));
+ $('action').replaceChildren(...keys.map(k=>new Option(titles[k],k)));$('action').value=s?.action||r.state;
+ $('reason').value=s?.reason||'';if(s)$('reviewer').value=s.reviewer;
+ $('pending').textContent=staged.size+' staged · '+[...staged.keys()].join(', ');$('clear').disabled=!s;$('export').disabled=!staged.size;activate()
+}
+for(let key of ['reviewer','reason','action'])$(key).oninput=activate;
+list.onchange=draw;
+for(let [k,n] of [['prev',-1],['next',1]])$(k).onclick=()=>{list.selectedIndex=(list.selectedIndex+n+list.length)%list.length;draw()}
+$('stage').onclick=()=>{let r=current();staged.set(r.id,{id:r.id,sample:r.sample,reviewer:$('reviewer').value.trim(),action:$('action').value,reason:$('reason').value.trim()});draw()};
+$('clear').onclick=()=>{staged.delete(current().id);draw()};
+$('export').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({head:data.head,decisions:[...staged.values()]},null,2)],{type:'application/json'}));a.download='decisions.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};
+draw()
+</script></html>
